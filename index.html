@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Evolução Selvagem: explore cinco biomas, descubra 52 espécies, sobreviva e evolua.">
 <meta name="theme-color" content="#1d2a1b">
-<meta name="version" content="4.14-expedicao-selvagem">
+<meta name="version" content="4.15-estabilidade">
 <style>:root{color-scheme:dark}html,body{margin:0;height:100%;overflow:hidden;background:#1d2a1b;color:#fff;font-family:Georgia,serif;touch-action:none}canvas{display:block}
 #m{position:fixed;inset:0;background:#14210fe6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);text-align:center;overflow:auto}
 #m h1{margin:0;font-size:34px;letter-spacing:.5px}#m p{margin:0;max-width:540px;font-size:15px;line-height:1.45;opacity:.9}
@@ -231,7 +231,11 @@ function draw(){const w=C.width,h=C.height;X.fillStyle='#1d2a1b';X.fillRect(0,0,
  const mapVW=Math.max(2,w/Z*k),mapVH=Math.max(2,h/Z*k);X.strokeStyle='#f3f1d6aa';X.lineWidth=1;X.strokeRect(m0+cx*k-mapVW/2,m1+cy*k-mapVH/2,mapVW,mapVH);for(const o of A)if(!o.dead&&!o.hid&&!o.submerged){X.fillStyle=o===P?'#fff':o.s.el?'#f44':o.s.aq?'#7de3ff':o.s.d=='h'?'#9bd47b':'#f3c77a';const z=o===P?5:o.s.el?3.5:2;X.beginPath();X.arc(m0+o.x*k,m1+o.y*k,z/2,0,Math.PI*2);X.fill()}if(P&&!P.dead){X.strokeStyle='#fff';X.lineWidth=1.6;X.beginPath();X.arc(m0+P.x*k,m1+P.y*k,4+Math.sin(T*5)*.7,0,Math.PI*2);X.stroke()}
  if(tt>0){X.textAlign='center';X.font='bold 17px Georgia';X.fillStyle='#fff';X.fillText(toast,w/2,h-30)}}
 let lt=performance.now(),lastPaintState='',sceneDirty=true;
-function loop(n){requestAnimationFrame(loop);try{const dt=Math.min(.05,Math.max(0,(n-lt)/1000));lt=n;if(st==='play')step(dt);const state=st;if(state==='play'||sceneDirty||state!==lastPaintState){X.setTransform(1,0,0,1,0,0);X.globalAlpha=1;draw();sceneDirty=false;lastPaintState=state}}catch(e){window.__err=e;X.setTransform(1,0,0,1,0,0);X.globalAlpha=1}}
+function loop(n){requestAnimationFrame(loop);try{const dt=Math.min(.05,Math.max(0,(n-lt)/1000));lt=n;if(st==='play')step(dt);const state=st;if(state==='play'||sceneDirty||state!==lastPaintState){X.setTransform(1,0,0,1,0,0);X.globalAlpha=1;draw();sceneDirty=false;lastPaintState=state}}catch(e){
+ window.__err=e;window.__esLastFrameError={message:String(e?.message||e),stack:String(e?.stack||'').slice(0,1200),at:Math.round(performance.now())};
+ if(window.__esLastFrameErrorMessage!==window.__esLastFrameError.message){window.__esLastFrameErrorMessage=window.__esLastFrameError.message;console.error('[Evolução Selvagem] Erro no quadro de jogo:',e)}
+ X.setTransform(1,0,0,1,0,0);X.globalAlpha=1;X.globalCompositeOperation='source-over';X.filter='none';
+}}
 function rs(){C.width=innerWidth;C.height=innerHeight;sceneDirty=true}onresize=rs;rs();
 C.onpointermove=e=>{mx=e.clientX;my=e.clientY};C.onpointerdown=e=>{mx=e.clientX;my=e.clientY;down=1;if(st=='play')use(P)};onpointerup=()=>down=0;
 onkeydown=e=>{if(e.code=='Space'){e.preventDefault();if(st=='play')use(P)}};
@@ -433,7 +437,16 @@ const ob=body;
 body=function(a){const Rr=rad(a),hf=.75+a.s.t*.09,cone=(al)=>{X.save();X.translate(a.x,a.y);X.rotate(a.a+Math.PI);X.globalAlpha=al;X.fillStyle='#ff2a2a';X.beginPath();X.moveTo(0,0);X.arc(0,0,Rr*2.6,-hf,hf);X.closePath();X.fill();X.restore()};
  if(a!==P&&P&&!P.dead&&!a.hid&&a.bot&&a.md==='hunt'&&a.tg===P){const dd=D(a,P),rg=Rr*2.6;if(dd<rg+rad(P)+60){const inn=Math.cos(Math.atan2(P.y-a.y,P.x-a.x)-a.a)<-Math.cos(hf)&&dd<rg+rad(P);cone(Math.min(1,(rg+rad(P)+60-dd)/80)*(inn?.75+.2*Math.sin(T*10):.38))}}
  if(a===P){for(const o of A)if(o!==a&&!o.dead&&!o.hid&&o.s.d!='h'&&D(o,a)<Rr*3&&Math.cos(Math.atan2(o.y-a.y,o.x-a.x)-a.a)<-Math.cos(hf)){cone(.4+.3*Math.sin(T*12));break}}
- const l=a.lg>0?Math.sin(a.lg/.16*Math.PI)*Rr*.35:0;a.x+=Math.cos(a.a)*l;a.y+=Math.sin(a.a)*l;skin(a);a.x-=Math.cos(a.a)*l;a.y-=Math.sin(a.a)*l;
+ const l=a.lg>0?Math.sin(a.lg/.16*Math.PI)*Rr*.35:0;a.x+=Math.cos(a.a)*l;a.y+=Math.sin(a.a)*l;
+ try{skin(a)}catch(error){
+  const record={species:a.s?.n||'desconhecida',phase:'world-skin',message:String(error?.message||error),stack:String(error?.stack||'').slice(0,900),at:Math.round(performance.now())};
+  window.__esRenderErrors=window.__esRenderErrors||[];window.__esRenderErrors.push(record);if(window.__esRenderErrors.length>20)window.__esRenderErrors.shift();
+  const last=window.__esLastAnimalRenderError;if(!last||last.species!==record.species||last.message!==record.message){window.__esLastAnimalRenderError=record;console.warn('[Evolução Selvagem] Falha ao desenhar '+record.species+'; usando ícone de segurança.',error)}
+  // Reaplica a transformação do mundo, caso a camada de arte tenha falhado no meio de um desenho.
+  X.setTransform(Z,0,0,Z,C.width/2+Z*(-cx+SX),C.height/2+Z*(-cy+SY));X.globalAlpha=1;X.globalCompositeOperation='source-over';X.filter='none';
+  X.font='bold '+Math.max(14,Rr*1.35)+'px sans-serif';X.textAlign='center';X.textBaseline='middle';X.lineWidth=3;X.strokeStyle='#17251b';X.fillStyle='#fff';
+  X.strokeText(a.s?.e||'🐾',a.x,a.y);X.fillText(a.s?.e||'🐾',a.x,a.y);
+ }finally{a.x-=Math.cos(a.a)*l;a.y-=Math.sin(a.a)*l}
  if(a.fl>0){X.globalAlpha=Math.min(1,a.fl/.12)*.75;X.fillStyle='#fff';X.beginPath();X.arc(a.x,a.y,Rr*1.05,0,7);X.fill();X.globalAlpha=1}};
 const os=step;
 step=function(dt){if(HST>0){HST-=dt;return}for(const a of A){a.lg=Math.max(0,(a.lg||0)-dt);a.fl=Math.max(0,(a.fl||0)-dt)}os(dt);
@@ -2617,9 +2630,10 @@ if(beta1Guide)beta1Guide.innerHTML='MOVER: <b>mouse</b> · HABILIDADE: <b>espaç
    if(event){event.preventDefault();event.stopPropagation();}
    // PointerUp atende ao toque imediatamente; click permanece como fallback para navegadores antigos.
    if(deathLayer.dataset.phase!=='death')return;
-   deathLayer.dataset.phase='building';btn.dataset.loading='1';btn.disabled=true;
-   try{showRespawnChoices();}
-   catch(error){console.error('[Evolução Selvagem] Não foi possível abrir a seleção de retorno:',error);btn.dataset.loading='0';btn.disabled=false;deathLayer.dataset.phase='error';showDeathBuildError();}
+   deathLayer.dataset.phase='building';btn.dataset.loading='1';btn.disabled=true;btn.textContent='CARREGANDO...';
+   const buildChoices=()=>{if(deathLayer.dataset.phase!=='building')return;try{showRespawnChoices();}
+    catch(error){console.error('[Evolução Selvagem] Não foi possível abrir a seleção de retorno:',error);btn.dataset.loading='0';btn.disabled=false;deathLayer.dataset.phase='error';showDeathBuildError();}};
+   if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>requestAnimationFrame(buildChoices));else setTimeout(buildChoices,16);
   };
   btn.addEventListener('pointerup',activateContinue,{passive:false});
   btn.addEventListener('click',activateContinue);
@@ -2634,9 +2648,10 @@ if(beta1Guide)beta1Guide.innerHTML='MOVER: <b>mouse</b> · HABILIDADE: <b>espaç
   const retryBuild=event=>{
    if(event){event.preventDefault();event.stopPropagation();}
    if(deathLayer.dataset.phase!=='error')return;
-   deathLayer.dataset.phase='building';retry.disabled=true;
-   try{showRespawnChoices();}
-   catch(error){console.error('[Evolução Selvagem] Falha ao reconstruir a seleção:',error);note.textContent='Ainda não foi possível carregar. Toque novamente para tentar.';retry.disabled=false;deathLayer.dataset.phase='error';}
+   deathLayer.dataset.phase='building';retry.disabled=true;retry.textContent='CARREGANDO...';
+   const rebuild=()=>{if(deathLayer.dataset.phase!=='building')return;try{showRespawnChoices();}
+    catch(error){console.error('[Evolução Selvagem] Falha ao reconstruir a seleção:',error);note.textContent='Ainda não foi possível carregar. Toque novamente para tentar.';retry.disabled=false;retry.textContent='TENTAR NOVAMENTE';deathLayer.dataset.phase='error';}};
+   if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>requestAnimationFrame(rebuild));else setTimeout(rebuild,16);
   };
   retry.addEventListener('pointerup',retryBuild,{passive:false});retry.addEventListener('click',retryBuild);
   content.textContent='';content.append(title,note,retry);
@@ -2661,9 +2676,10 @@ if(beta1Guide)beta1Guide.innerHTML='MOVER: <b>mouse</b> · HABILIDADE: <b>espaç
    const activateChoice=event=>{
     if(event){event.preventDefault();event.stopPropagation();}
     if(deathLayer.dataset.phase!=='choose'||btn.disabled)return;
-    btn.disabled=true;
-    try{respawnAs(sp);if(deathState)btn.disabled=false;}
-    catch(error){console.error('[Evolução Selvagem] Falha ao retornar com a espécie escolhida:',error);btn.disabled=false;}
+    btn.disabled=true;btn.dataset.loading='1';
+    const performRespawn=()=>{try{respawnAs(sp);if(deathState){btn.disabled=false;btn.dataset.loading='0';}}
+     catch(error){console.error('[Evolução Selvagem] Falha ao retornar com a espécie escolhida:',error);btn.disabled=false;btn.dataset.loading='0';const note=content.querySelector('.es-respawn-intro');if(note)note.textContent='Não foi possível retornar agora. Escolha novamente para tentar.';}};
+    if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>requestAnimationFrame(performRespawn));else setTimeout(performRespawn,16);
    };
    btn.addEventListener('pointerup',activateChoice,{passive:false});btn.addEventListener('click',activateChoice);
    grid.appendChild(btn);
@@ -2697,6 +2713,10 @@ if(beta1Guide)beta1Guide.innerHTML='MOVER: <b>mouse</b> · HABILIDADE: <b>espaç
   newPlayer.vx=0;newPlayer.vy=0;newPlayer.m=0;newPlayer.hid=0;newPlayer.ht=0;newPlayer.submerged=false;
   newPlayer.b3Breath=window.EvolucaoSelvagemBeta3?.breathMax?.(newPlayer)||10;newPlayer.b3DiveLock=0;newPlayer.b3MarineWater=100;newPlayer.b3DryWarn=false;newPlayer.b3DryDamage=false;
   P=newPlayer;A.unshift(P);cx=P.x;cy=P.y;st='play';deathState=null;deathLayer.style.display='none';deathLayer.setAttribute('aria-hidden','true');deathLayer.dataset.phase='hidden';document.documentElement.classList.remove('es-death-open');EV.style.display='none';pend=0;document.documentElement.classList.remove('es-evo-open');
+  // Recuperação completa após retorno: remove a pausa criada se o navegador ficou em segundo plano durante a tela de morte.
+  down=0;const pauseLayer=document.getElementById('beta1-pause-screen');if(pauseLayer)pauseLayer.style.display='none';
+  const pauseButton=document.getElementById('beta1-pause');if(pauseButton)pauseButton.textContent='Ⅱ';
+  const resultLayer=document.getElementById('b2-results');if(resultLayer)resultLayer.style.display='none';
   window.EvolucaoSelvagemBeta4Platform?.resetControls?.();
   const menu=document.getElementById('m');if(menu)menu.style.display='none';
   const touch=document.getElementById('beta1-touch');if(touch&&document.documentElement.dataset.esInput==='touch')touch.style.display='block';
@@ -4626,28 +4646,35 @@ html.es-evo-open #ev .es-evo-card{
  const renderIcon=sp=>{
   if(IC[sp])return IC[sp];
   const species=S[sp];
-  if(!species)return document.createElement('canvas');
+  const sprite=document.createElement('canvas');sprite.width=128;sprite.height=128;
+  const ctx=sprite.getContext('2d');
+  if(!species||!ctx)return sprite;
   const animal={sp,s:species,x:0,y:0,a:0,vx:0,vy:0,hid:0,submerged:false,ef:{},esSkinSeed:(sp+1)*7919};
   const r=rad(animal),extent=extentFor(species.n),targetExtent=59;
   const scale=Math.min(2.2,targetExtent/(Math.max(1,r)*extent));
-  const sprite=document.createElement('canvas');sprite.width=128;sprite.height=128;
-  const ctx=sprite.getContext('2d');
   const restoreTime=T;
   try{
-   T=0;
+   // O canvas principal é usado apenas como superfície temporária; todos os estados são restaurados em finally.
    X.save();
-   X.setTransform(1,0,0,1,0,0);
-   X.globalAlpha=1;X.globalCompositeOperation='source-over';X.filter='none';
-   X.shadowBlur=0;X.clearRect(0,0,150,150);
-   X.translate(75,75);X.scale(scale,scale);
-   skin(animal);
-   X.restore();
-   ctx.imageSmoothingEnabled=true;
-   ctx.clearRect(0,0,128,128);
-   ctx.drawImage(C,0,0,150,150,0,0,128,128);
+   try{
+    T=0;
+    X.setTransform(1,0,0,1,0,0);X.globalAlpha=1;X.globalCompositeOperation='source-over';X.filter='none';X.shadowBlur=0;
+    X.clearRect(0,0,150,150);
+    X.save();
+    try{X.translate(75,75);X.scale(scale,scale);skin(animal)}
+    finally{X.restore()}
+    ctx.imageSmoothingEnabled=true;ctx.clearRect(0,0,128,128);
+    ctx.drawImage(C,0,0,150,150,0,0,128,128);
+   }finally{T=restoreTime;X.restore()}
+  }catch(error){
+   const record={species:species.n,phase:'hub-icon',message:String(error?.message||error),stack:String(error?.stack||'').slice(0,900),at:Math.round(performance.now())};
+   window.__esRenderErrors=window.__esRenderErrors||[];window.__esRenderErrors.push(record);if(window.__esRenderErrors.length>20)window.__esRenderErrors.shift();
+   console.warn('[Evolução Selvagem] Miniatura alternativa para '+species.n+'.',error);
+   ctx.clearRect(0,0,128,128);ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='76px sans-serif';ctx.fillText(species.e||'🐾',64,64);
   }finally{
-   T=restoreTime;
-   X.save();X.setTransform(1,0,0,1,0,0);X.clearRect(0,0,150,150);X.restore();
+   // Limpa a área temporária sem deixar o canvas do jogo com escala, alpha ou composição herdados.
+   X.save();try{X.setTransform(1,0,0,1,0,0);X.globalAlpha=1;X.globalCompositeOperation='source-over';X.filter='none';X.clearRect(0,0,150,150)}
+   finally{X.restore()}
   }
   IC[sp]=sprite;
   return sprite;
@@ -5834,12 +5861,88 @@ html.es-evo-open #ev .es-evo-card{
  if(typeof window.EvolucaoSelvagemBeta413==='object')window.EvolucaoSelvagemBeta413.beta414=true;
 
  // Final metadata and menu identity.
- document.title='Evolução Selvagem — Beta 4.14 · Expedição Selvagem';
- const heading=document.querySelector('#m h1');if(heading)heading.textContent='🐘 Evolução Selvagem · BETA 4.14';
- document.querySelectorAll('.beta1-mark').forEach(mark=>{mark.innerHTML='<i></i> BETA 4.14 · EXPEDIÇÃO SELVAGEM'});
+ document.title='Evolução Selvagem — Beta 4.15 · Estabilidade';
+ const heading=document.querySelector('#m h1');if(heading)heading.textContent='🐘 Evolução Selvagem · BETA 4.15';
+ document.querySelectorAll('.beta1-mark').forEach(mark=>{mark.innerHTML='<i></i> BETA 4.15 · ESTABILIDADE'});
  const guide=document.querySelector('.h-guide');if(guide&&!guide.dataset.es414){guide.dataset.es414='1';guide.innerHTML+=' · CADERNO: menu · DIAGNÓSTICO: F3'};
  updateChallengeCompletions();
 })();
 </script>
+
+
+<script id="es-beta415-stability">
+/* Beta 4.15 — diagnóstico de estabilidade e recuperação segura das transições de partida. */
+(()=>{
+ 'use strict';
+ const visible=el=>!!el&&getComputedStyle(el).display!=='none'&&getComputedStyle(el).visibility!=='hidden';
+ const death=document.getElementById('es-death-flow');
+ const pause=document.getElementById('beta1-pause-screen');
+ const touch=document.getElementById('beta1-touch');
+ const api={
+  version:'4.15-stability',
+  getDiagnostics(){
+   const base=window.EvolucaoSelvagemBeta414?.getDiagnostics?.()||{};
+   return {...base,version:'4.15-stability',deathPhase:window.EvolucaoSelvagemDeath?.getPhase?.()||'unavailable',
+    deathVisible:visible(death),pauseVisible:visible(pause),touchVisible:visible(touch),
+    pageHidden:document.hidden,playerAlive:!!(typeof P!=='undefined'&&P&&!P.dead),
+    renderErrorCount:window.__esRenderErrors?.length||0,lastAnimalRenderError:window.__esLastAnimalRenderError||null,lastFrameError:window.__esLastFrameError||null,
+    currentState:typeof st==='undefined'?'unknown':st};
+  },
+  runSelfTests(){
+   const d=this.getDiagnostics();
+   const checks={deathFlowApi:!!window.EvolucaoSelvagemDeath&&typeof window.EvolucaoSelvagemDeath.respawnAs==='function',
+    diagnosticsAvailable:!!window.EvolucaoSelvagemBeta414?.getDiagnostics,
+    controlsRecoveryAvailable:typeof window.EvolucaoSelvagemBeta4Platform?.resetControls==='function',
+    pauseLayerAvailable:!!pause,deathLayerAvailable:!!death,
+    stateConsistent:!(d.playerAlive&&d.currentState==='paused'&&!d.pauseVisible),renderFallbacksAvailable:!!window.__esRenderErrors&&typeof window.__esRenderErrors.push==='function',hubIconsAvailable:typeof window.EvolucaoSelvagemEvolutionArt410?.regenerate==='function'};
+   return {version:'4.15-stability',checks,passed:Object.values(checks).every(Boolean)};
+  }
+ };
+ window.EvolucaoSelvagemBeta415=api;
+})();
+</script>
+
+
+<style id="es-beta415-hub-render-stability">
+/* Beta 4.15: uma única regra final para o seletor de evolução, acima dos controles de toque. */
+#ev{
+ position:fixed!important;left:50%!important;right:auto!important;top:max(112px,calc(env(safe-area-inset-top) + 104px))!important;bottom:auto!important;
+ transform:translateX(-50%)!important;width:min(680px,calc(100vw - 24px))!important;max-width:none!important;
+ max-height:min(310px,44vh)!important;overflow-x:hidden!important;overflow-y:auto!important;
+ box-sizing:border-box!important;padding:8px 10px!important;z-index:10001!important;
+ border:1px solid rgba(193,214,154,.42)!important;border-radius:13px!important;
+ background:linear-gradient(145deg,rgba(10,22,17,.95),rgba(18,34,25,.94))!important;
+ box-shadow:0 12px 32px rgba(0,0,0,.48)!important;backdrop-filter:blur(8px)!important;
+}
+#ev .es-evo-heading{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;margin:0 2px 7px!important}
+#ev .es-evo-grid{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:7px!important;align-items:stretch!important}
+#ev .es-evo-card{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+ width:100%!important;min-width:0!important;height:94px!important;min-height:94px!important;padding:4px!important;gap:2px!important;
+ overflow:hidden!important;box-sizing:border-box!important;animation:none!important}
+#ev .es-evo-card .es-animal-art{display:block!important;visibility:visible!important;opacity:1!important;
+ width:58px!important;height:58px!important;max-width:100%!important;flex:0 0 58px!important;object-fit:contain!important;object-position:center!important}
+#ev .es-evo-card .es-animal-name{display:block!important;max-width:100%!important;font:700 10px/1.08 Georgia,serif!important;
+ white-space:normal!important;overflow-wrap:anywhere!important;text-align:center!important}
+#es-home-stage .es-hero-scene img,.es-animal-art{display:block;visibility:visible;opacity:1;object-fit:contain}
+@media(max-width:760px){
+ #ev{top:max(132px,calc(env(safe-area-inset-top) + 120px))!important;width:calc(100vw - 16px)!important;
+  max-height:min(300px,42vh)!important;padding:6px!important}
+ #ev .es-evo-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important}
+ #ev .es-evo-card{height:78px!important;min-height:78px!important;padding:2px!important}
+ #ev .es-evo-card .es-animal-art{width:47px!important;height:47px!important;flex-basis:47px!important}
+ #ev .es-evo-card .es-animal-name{font-size:9px!important}
+}
+@media(max-width:390px){
+ #ev{width:calc(100vw - 12px)!important;top:max(126px,calc(env(safe-area-inset-top) + 114px))!important}
+ #ev .es-evo-card{height:72px!important;min-height:72px!important}
+ #ev .es-evo-card .es-animal-art{width:42px!important;height:42px!important;flex-basis:42px!important}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #ev{top:108px!important;width:min(760px,calc(100vw - 24px))!important;max-height:calc(100vh - 120px)!important}
+ #ev .es-evo-grid{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+ #ev .es-evo-card{height:68px!important;min-height:68px!important}
+ #ev .es-evo-card .es-animal-art{width:42px!important;height:42px!important;flex-basis:42px!important}
+}
+</style>
 
 </body></html>
