@@ -2620,7 +2620,7 @@ if(beta1Guide)beta1Guide.innerHTML='MOVER: <b>mouse</b> · HABILIDADE: <b>espaç
    deathLayer.dataset.phase='building';btn.dataset.loading='1';btn.disabled=true;btn.textContent='CARREGANDO...';
    const buildChoices=()=>{if(deathLayer.dataset.phase!=='building')return;try{showRespawnChoices();}
     catch(error){console.error('[Evolução Selvagem] Não foi possível abrir a seleção de retorno:',error);btn.dataset.loading='0';btn.disabled=false;deathLayer.dataset.phase='error';showDeathBuildError();}};
-   if(typeof requestAnimationFrame==='function')requestAnimationFrame(buildChoices);else setTimeout(buildChoices,0);
+   if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>requestAnimationFrame(buildChoices));else setTimeout(buildChoices,16);
   };
   btn.addEventListener('pointerup',activateContinue,{passive:false});
   btn.addEventListener('click',activateContinue);
@@ -2638,7 +2638,7 @@ if(beta1Guide)beta1Guide.innerHTML='MOVER: <b>mouse</b> · HABILIDADE: <b>espaç
    deathLayer.dataset.phase='building';retry.disabled=true;retry.textContent='CARREGANDO...';
    const rebuild=()=>{if(deathLayer.dataset.phase!=='building')return;try{showRespawnChoices();}
     catch(error){console.error('[Evolução Selvagem] Falha ao reconstruir a seleção:',error);note.textContent='Ainda não foi possível carregar. Toque novamente para tentar.';retry.disabled=false;retry.textContent='TENTAR NOVAMENTE';deathLayer.dataset.phase='error';}};
-   if(typeof requestAnimationFrame==='function')requestAnimationFrame(rebuild);else setTimeout(rebuild,0);
+   if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>requestAnimationFrame(rebuild));else setTimeout(rebuild,16);
   };
   retry.addEventListener('pointerup',retryBuild,{passive:false});retry.addEventListener('click',retryBuild);
   content.textContent='';content.append(title,note,retry);
@@ -2666,7 +2666,7 @@ if(beta1Guide)beta1Guide.innerHTML='MOVER: <b>mouse</b> · HABILIDADE: <b>espaç
     btn.disabled=true;btn.dataset.loading='1';
     const performRespawn=()=>{try{respawnAs(sp);if(deathState){btn.disabled=false;btn.dataset.loading='0';}}
      catch(error){console.error('[Evolução Selvagem] Falha ao retornar com a espécie escolhida:',error);btn.disabled=false;btn.dataset.loading='0';const note=content.querySelector('.es-respawn-intro');if(note)note.textContent='Não foi possível retornar agora. Escolha novamente para tentar.';}};
-    if(typeof requestAnimationFrame==='function')requestAnimationFrame(performRespawn);else setTimeout(performRespawn,0);
+    if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>requestAnimationFrame(performRespawn));else setTimeout(performRespawn,16);
    };
    btn.addEventListener('pointerup',activateChoice,{passive:false});btn.addEventListener('click',activateChoice);
    grid.appendChild(btn);
@@ -5869,13 +5869,12 @@ html.es-evo-open #ev .es-evo-card{
   },
   runSelfTests(){
    const d=this.getDiagnostics();
-   return {version:'4.15-stability',checks:{
-    deathFlowApi:!!window.EvolucaoSelvagemDeath&&typeof window.EvolucaoSelvagemDeath.respawnAs==='function',
+   const checks={deathFlowApi:!!window.EvolucaoSelvagemDeath&&typeof window.EvolucaoSelvagemDeath.respawnAs==='function',
     diagnosticsAvailable:!!window.EvolucaoSelvagemBeta414?.getDiagnostics,
     controlsRecoveryAvailable:typeof window.EvolucaoSelvagemBeta4Platform?.resetControls==='function',
     pauseLayerAvailable:!!pause,deathLayerAvailable:!!death,
-    stateConsistent:!(d.playerAlive&&d.currentState==='paused'&&!d.pauseVisible)
-   }};
+    stateConsistent:!(d.playerAlive&&d.currentState==='paused'&&!d.pauseVisible)};
+   return {version:'4.15-stability',checks,passed:Object.values(checks).every(Boolean)};
   }
  };
  window.EvolucaoSelvagemBeta415=api;
