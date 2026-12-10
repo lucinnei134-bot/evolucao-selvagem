@@ -5,10 +5,8 @@
 (()=>{
  'use strict';
 
- const required=['S','A','P','F','T','st','X','C','rad','mhp','use','step','drawOver','die','bio','D','FT','ft'];
- const missing=required.filter(name=>typeof window[name]==='undefined'&&typeof evalSafe(name)==='undefined');
- function evalSafe(name){try{return (0,Function)('return typeof '+name+'!=="undefined" ? '+name+' : undefined')()}catch(_){return undefined}}
- if(missing.length){console.error('[Habilidades 5.0] Núcleo não inicializado:',missing);return}
+ const coreReady=Array.isArray(S)&&Array.isArray(A)&&typeof use==='function'&&typeof step==='function'&&typeof drawOver==='function'&&typeof die==='function'&&typeof bio==='function'&&typeof rad==='function'&&typeof mhp==='function';
+ if(!coreReady){console.error('[Habilidades 5.0] O motor principal ainda não está pronto.');return}
 
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -89,8 +87,9 @@
  const prototypeNames=['Coelho','Cobra','Sucuri','Crocodilo'];
  const visible=(o)=>Math.abs(o.x-cx)<C.width/Math.max(.001,Z)/2+160&&Math.abs(o.y-cy)<C.height/Math.max(.001,Z)/2+160;
  const message=(actor,text,color)=>{
+  if(actor!==P)return;
   try{ft(actor,text,color||'#e8e8d2')}catch(_){}
-  if(actor===P){toast=text;tt=2.5}
+  toast=text;tt=2.5;
  };
  const spawnObject=o=>{
   if(objectList.length>=MAX_OBJECTS)objectList.shift();
@@ -105,8 +104,8 @@
   const x=a?.s,y=b?.s;if(!x||!y)return false;
   return x.aq===y.aq||!!x.sw||!!y.sw||!!x.el||!!y.el;
  };
- const canTarget=(attacker,target)=>{
-  if(!attacker||!target||attacker===target||attacker.dead||target.dead||target.hid||target.submerged)return false;
+ const canTarget=(attacker,target,allowDeadAttacker=false)=>{
+  if(!attacker||!target||attacker===target||(!allowDeadAttacker&&attacker.dead)||target.dead||target.hid||target.submerged)return false;
   if(!attacker.s||!target.s||attacker.s.n===target.s.n)return false;
   if(target.ef?.inv>0||!sameHabitat(attacker,target))return false;
   const rules=window.EvolucaoSelvagemThreatLogic410;
@@ -169,7 +168,7 @@
    for(let k=0;k<20;k++){
     const a=k*TAU/20,x=origin.x+Math.cos(a)*r,y=origin.y+Math.sin(a)*r,w=waterAt(x,y);
     if(!w.level)continue;
-    const score=r+(preferDeep&&w.level===1?90:0);
+    const score=r+(preferDeep&&w.level===1?350:0);
     if(score<bestD){best={x,y,level:w.level,type:w.type};bestD=score}
    }
    if(best&&bestD<r+step*.5)break;
@@ -184,11 +183,13 @@
   target.ef.poi=Math.max(target.ef.poi||0,duration||2.2);
   target.ef.slow=Math.max(target.ef.slow||0,.65);
   target.last=owner;target.lt=2;
-  message(owner,'Veneno atingiu '+target.s.n+'!','#b9e879');
+  if(target===P)message(target,'Você foi atingido por veneno!','#b9e879');
+  else if(owner===P)message(owner,'Veneno atingiu '+target.s.n+'!','#b9e879');
  };
  const launchVenom=(actor,cfg)=>{
   const angle=Number.isFinite(actor.a)?actor.a:actor.ta||0;
   const speed=cfg.projectileSpeed;
+  if(projectiles.length>=MAX_PROJECTILES)projectiles.shift();
   projectiles.push({
    id:nextId++,kind:'venom',owner:actor,
    x:actor.x+Math.cos(angle)*(rad(actor)+7),y:actor.y+Math.sin(angle)*(rad(actor)+7),
@@ -226,7 +227,7 @@
   if(!canUse(actor))return;
   if(cfg.kind==='burrow'){
    startCooldown(actor,cfg);
-   actor.v5State={kind:'burrow',phase:'windup',age:0,duration:cfg.duration,prepare:cfg.prepare,x:actor.x,y:actor.y,species:actor.s.n,hole:null,priorHidden:!!actor.hid};
+   actor.v5State={kind:'burrow',phase:'windup',age:0,duration:cfg.duration,prepare:cfg.prepare,objectTTL:cfg.objectTTL,x:actor.x,y:actor.y,species:actor.s.n,hole:null,priorHidden:!!actor.hid};
    animate(actor,'burrow-dig',cfg.prepare+.2,actor.a);
    message(actor,'Começando a cavar...','#d9c69b');
   }else if(cfg.kind==='venom-projectile'){
@@ -297,7 +298,7 @@
     state.age+=dt;
     if(state.phase==='windup'&&state.age>=state.prepare){
      state.phase='buried';state.age=0;actor.hid=1;actor.x=state.x;actor.y=state.y;
-     state.hole=spawnObject({kind:'burrow',owner:actor,x:state.x,y:state.y,r:Math.max(24,rad(actor)*1.12),ttl:state.duration+state.objectTTL||15,life:state.duration+15,occupied:true});
+     state.hole=spawnObject({kind:'burrow',owner:actor,x:state.x,y:state.y,r:Math.max(24,rad(actor)*1.12),ttl:state.duration+(state.objectTTL||15),life:state.duration+15,occupied:true});
      message(actor,'Toca pronta. Você está escondido.','#d7eab4');
     }else if(state.phase==='buried'){
      actor.hid=1;actor.x=state.x;actor.y=state.y;actor.vx=0;actor.vy=0;actor.m=0;
@@ -353,7 +354,7 @@
    if(z.kind==='venom'&&z.pulse<=0){
     z.pulse=.52;
     for(const actor of A){
-     if(!canTarget(z.owner,actor)||dist(z,actor)>z.r+rad(actor))continue;
+     if(!canTarget(z.owner,actor,true)||dist(z,actor)>z.r+rad(actor))continue;
      const last=z.hitAt.get(actor)||-999;
      if(T-last<1.2)continue;
      z.hitAt.set(actor,T);applyVenom(z.owner,actor,1.45);
