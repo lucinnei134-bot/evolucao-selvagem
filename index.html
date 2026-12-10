@@ -997,7 +997,8 @@ function skin(a){const n=a.s.n,r=rad(a),c=CL[n]||'#888',mv=Math.min(1,Math.hypot
 // === EVOLUÇÃO SELVAGEM · BETA 1 ===
 // Esta camada final preserva a simulação existente e melhora apresentação, controles e feedback.
 
-// Refinamento de escala e densidade do cenário já gerado.for(const beta1p of PR){
+// Refinamento de escala e densidade do cenário já gerado.
+for(const beta1p of PR){
  if(beta1p.t==='tree'){beta1p.r=rnd(25,36);beta1p.sr=9.5}
  else if(beta1p.t==='pine'){beta1p.r=rnd(24,34);beta1p.sr=8.5}
  else if(beta1p.t==='rock'||beta1p.t==='ice'){beta1p.r=rnd(13,26);beta1p.sr=beta1p.r*.58}
@@ -5517,7 +5518,7 @@ html.es-evo-open #ev .es-evo-card{
 (()=>{
  'use strict';
  if(typeof S==='undefined'||!Array.isArray(S)||typeof A==='undefined'||typeof init!=='function'||typeof step!=='function')return;
- const VERSION='4.14-expedicao-selvagem';
+ const VERSION='4.15-root-fix';
  const KEY='es_exp_savage_414_v1';
  const CONTROL_KEY='es_control_settings_414_v1';
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
