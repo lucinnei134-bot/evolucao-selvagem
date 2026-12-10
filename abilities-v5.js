@@ -362,7 +362,6 @@
   }
   if(effect)createSkillZone(owner,cfg,effect);
   const color=cfg.color||'#ead28f';
-  ring3?.(owner.x,owner.y,rad(owner)*.8,(cfg.radius||cfg.range||120),color,.5,3,'shock');
   return hits;
  };
  const startSpeciesDash=(actor,cfg,mode)=>{
@@ -503,7 +502,7 @@
    case'mobility':case'double-leap':case'charge':
     startCooldown(actor,cfg);startSpeciesDash(actor,cfg,cfg.kind);return true;
    case'ambush':case'ambush-water':startSpeciesAmbush(actor,cfg);return true;
-   case'sweep':case'stom p':case'stom p-wave':case'wave':case'roar':case'disruptive-call':case'bite':case'earthquake':
+   case'sweep':case'stomp':case'wave':case'roar':case'disruptive-call':case'bite':case'earthquake':
     startCooldown(actor,cfg);
     radialSkill(actor,cfg,cfg.kind==='earthquake'?'shock':cfg.kind==='wave'?'wave':cfg.kind==='roar'?'fear':cfg.kind==='disruptive-call'?'disorient':null);
     animate(actor,cfg.kind==='roar'?'roar':cfg.kind==='earthquake'?'impact':cfg.kind==='wave'?'wave-impact':'area-strike',.85,actor.a);return true;
@@ -609,12 +608,29 @@
     if(dist(p,other)<=p.r+rad(other)){impact=other;break}
    }
    if(impact){
-    applyVenom(owner,impact,p.poisonDuration);
-    createVenomZone(owner,p.x,p.y,p.zoneRadius*.82,p.zoneTTL*.72);
+    if(p.kind==='venom'){
+     applyVenom(owner,impact,p.poisonDuration);
+     createVenomZone(owner,p.x,p.y,p.zoneRadius*.82,p.zoneTTL*.72);
+    }else{
+     const gap=(impact.s?.t||0)-(owner.s?.t||0);
+     if(p.kind!=='tongue'||gap<=(p.maxTierGap??3)){
+      applySkillHit(owner,impact,{title:p.kind==='tongue'?'Língua-Arpão':p.kind==='sting'?'Ferrão':'Projétil',damage:p.damage,stun:p.stun,slow:p.slow,force:0});
+      if(p.kind==='tongue'&&p.pull){
+       const an=Math.atan2(owner.y-impact.y,owner.x-impact.x);
+       impact.vx+=Math.cos(an)*p.pull;impact.vy+=Math.sin(an)*p.pull;
+       impact.ef.stun=Math.max(impact.ef.stun||0,.22);
+      }
+      if(p.kind==='sting'&&p.poisonDuration){
+       impact.ef.poi=Math.max(impact.ef.poi||0,p.poisonDuration);
+       impact.last=owner;
+      }
+     }else if(impact===P)message(impact,'O alvo resistiu à língua do sapo.','#f2d8a1');
+    }
     removeProjectile(i);continue;
    }
    if(p.ttl<=0||p.travel>=p.range||p.x<0||p.y<0||p.x>W||p.y>W){
-    createVenomZone(owner,p.x,p.y,p.zoneRadius,p.zoneTTL);removeProjectile(i);
+    if(p.kind==='venom')createVenomZone(owner,p.x,p.y,p.zoneRadius,p.zoneTTL);
+    removeProjectile(i);
    }
   }
  };
@@ -635,7 +651,8 @@
   for(const actor of A){
    if(!actor||actor.dead)continue;
    if(actor.v5Anim){actor.v5Anim.age+=dt;if(actor.v5Anim.age>=actor.v5Anim.duration)actor.v5Anim=null}
-   const state=actor.v5State;if(!state)continue;
+   const state=actor.v5State;
+   if(!state)continue;
    if(state.species!==actor.s?.n){clearActorState(actor,'evolved');continue}
    if(state.kind==='burrow'){
     state.age+=dt;
@@ -645,9 +662,23 @@
      message(actor,'Toca pronta. Você está escondido.','#d7eab4');
     }else if(state.phase==='buried'){
      actor.hid=1;actor.x=state.x;actor.y=state.y;actor.vx=0;actor.vy=0;actor.m=0;
-     if(state.age>=state.duration){endBurrow(actor,false)}
+     if(state.age>=state.duration)endBurrow(actor,false);
     }
-   }else if(state.kind==='constriction'||state.kind==='water-drag'){
+   }else if(state.kind==='ambush'){
+    state.age+=dt;
+    actor.vx=0;actor.vy=0;actor.m=0;
+    if(!state.target||state.target.dead||!canTarget(actor,state.target)){
+     actor.v5State=null;actor.ef.cam=Math.max(actor.ef.cam||0,.35);continue;
+    }
+    if(state.phase==='windup'&&state.age>=state.windup){
+     const target=state.target,angle=targetAngle(actor,target);
+     actor.v5State=null;
+     actor.v5Dash={kind:'ambush',angle,ttl:state.duration,speed:state.speed,damage:state.damage,
+      force:state.force,radius:rad(actor)*.82,stun:state.stun,slow:0,hitAt:new Set(),age:0};
+     actor.ef.spd=Math.max(actor.ef.spd||0,state.duration+.22);
+     animate(actor,'ambush-pounce',state.duration,angle);
+    }
+   }else if(state.kind==='constriction'||state.kind==='water-drag'||state.kind==='grab'){
     const target=state.target;
     if(!target||target.dead||target.v5GrabbedBy!==actor){releaseGrab(actor,'invalid');continue}
     state.age+=dt;state.tick-=dt;
@@ -657,10 +688,12 @@
      if(Math.abs(angleDiff(Number.isFinite(target.ta)?target.ta:target.a,escapeDirection))<.72)state.escape+=dt*clamp(target.m,.35,1);
      else state.escape=Math.max(0,state.escape-dt*.25);
     }else if(target.bot&&target.s.t>actor.s.t+1){
-     state.escape+=dt*.16;
+     state.escape+=dt*.24;
     }
-    if(state.kind==='constriction'){
-     const d=rad(actor)*.58+rad(target)*.55,angle=actor.a+.35;
+    if(state.kind==='constriction'||state.kind==='grab'){
+     const d=rad(actor)*.58+rad(target)*.55;
+     const spin=state.grabStyle==='death-roll'?Math.sin(T*10+state.age*8)*.46:state.grabStyle==='pincer'?.08:0;
+     const angle=actor.a+.35+spin;
      target.x=actor.x+Math.cos(angle)*d;target.y=actor.y+Math.sin(angle)*d;
      target.vx=0;target.vy=0;target.m=0;
     }else{
@@ -672,19 +705,22 @@
      if(water.level===2&&!target.s.aq&&!target.s.sw){target.submerged=true;target.b3Breath=Math.max(0,target.b3Breath??5.5)}
     }
     if(state.tick<=0){
-     state.tick=state.kind==='constriction'?registry['Sucuri'].tickInterval:registry['Crocodilo'].tickInterval;
-     applyGrabDamage(actor,target,state.kind==='constriction'?registry['Sucuri'].tickDamage:registry['Crocodilo'].tickDamage);
+     state.tick=state.tickInterval||(state.kind==='constriction'?registry['Sucuri'].tickInterval:state.kind==='water-drag'?registry['Crocodilo'].tickInterval:.6);
+     const damage=state.tickDamage||(state.kind==='constriction'?registry['Sucuri'].tickDamage:state.kind==='water-drag'?registry['Crocodilo'].tickDamage:3);
+     applyGrabDamage(actor,target,damage);
     }
-    if(state.escape>=(state.kind==='constriction'?registry['Sucuri'].escapeTime:registry['Crocodilo'].escapeTime)){releaseGrab(actor,'escape');continue}
-    if(state.age>=(state.kind==='constriction'?registry['Sucuri'].duration:registry['Crocodilo'].duration))releaseGrab(actor,'timeout');
+    if(state.escape>=(state.escapeTime||(state.kind==='constriction'?registry['Sucuri'].escapeTime:state.kind==='water-drag'?registry['Crocodilo'].escapeTime:.8))){releaseGrab(actor,'escape');continue}
+    if(state.age>=(state.duration||(state.kind==='constriction'?registry['Sucuri'].duration:state.kind==='water-drag'?registry['Crocodilo'].duration:1.5)))releaseGrab(actor,'timeout');
    }
   }
   for(const target of A){
    const owner=target?.v5GrabbedBy;
    if(!owner||owner.dead||!owner.v5State||owner.v5State.target!==target){if(target)target.v5GrabbedBy=null;continue}
    const state=owner.v5State;
-   if(state.kind==='constriction'){
-    const d=rad(owner)*.58+rad(target)*.55,angle=owner.a+.35;
+   if(state.kind==='constriction'||state.kind==='grab'){
+    const d=rad(owner)*.58+rad(target)*.55;
+    const spin=state.grabStyle==='death-roll'?Math.sin(T*10+state.age*8)*.46:state.grabStyle==='pincer'?.08:0;
+    const angle=owner.a+.35+spin;
     target.x=owner.x+Math.cos(angle)*d;target.y=owner.y+Math.sin(angle)*d;
     target.vx=owner.vx||0;target.vy=owner.vy||0;target.m=0;
    }
@@ -698,9 +734,30 @@
     z.pulse=.52;
     for(const actor of A){
      if(!canTarget(z.owner,actor,true)||dist(z,actor)>z.r+rad(actor))continue;
-     const last=z.hitAt.get(actor)||-999;
+     const last=z.hitAt.get(actor)??-999;
      if(T-last<1.2)continue;
      z.hitAt.set(actor,T);applyVenom(z.owner,actor,1.45);
+    }
+   }else if(z.kind==='skill-zone'){
+    if(z.effect==='current')continue;
+    if(z.pulse<=0){
+     z.pulse=z.effect==='spikes'?.48:z.effect==='sonar'?.2:.62;
+     for(const actor of A){
+      if(!canTarget(z.owner,actor,true)||dist(z,actor)>z.r+rad(actor))continue;
+      const last=z.hitAt.get(actor)??-999;
+      const cooldown=z.effect==='spikes'?.72:z.effect==='shock'||z.effect==='wave'?1.15:1.35;
+      if(T-last<cooldown)continue;
+      z.hitAt.set(actor,T);
+      if(z.effect==='sonar'){
+       actor.v5RevealedUntil=Math.max(actor.v5RevealedUntil||0,T+2.2);actor.v5MarkedBy=z.owner;
+      }else{
+       applySkillHit(z.owner,actor,{title:z.effect==='spikes'?'Espinhos':z.effect==='mud'?'Lama':z.effect==='ink'?'Tinta':'Impacto',
+        damage:z.damage,slow:z.slow,stun:z.stun,force:z.force});
+       if(z.effect==='fear')actor.v5ScaredUntil=Math.max(actor.v5ScaredUntil||0,T+1.7);
+       if(z.effect==='disorient')actor.v5Distracted={x:z.x+(R()-.5)*z.r,y:z.y+(R()-.5)*z.r,ttl:1.2,owner:z.owner};
+       if(z.effect==='ink')actor.v5DisorientedUntil=Math.max(actor.v5DisorientedUntil||0,T+1.3);
+      }
+     }
     }
    }
   }
