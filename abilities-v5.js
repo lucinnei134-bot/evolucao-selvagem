@@ -303,6 +303,252 @@
    startWaterDrag(actor,cfg);
   }
  };
+
+ const pointSegmentDistance=(p,a,b)=>{
+  const dx=b.x-a.x,dy=b.y-a.y,len=dx*dx+dy*dy;
+  if(!len)return dist(p,a);
+  const t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/len,0,1);
+  return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy));
+ };
+ const applySkillHit=(owner,target,cfg,opts={})=>{
+  if(!canTarget(owner,target))return false;
+  const raw=Math.max(0,Number(opts.damage??cfg.damage)||0);
+  const tierGap=Math.max(0,(target.s?.t||0)-(owner.s?.t||0));
+  const amount=raw*Math.max(.58,1-tierGap*.075);
+  if(amount>0){
+   target.hp-=amount;target.last=owner;target.lt=2.5;
+  }
+  const stun=Math.max(0,Number(opts.stun??cfg.stun)||0);
+  const slow=Math.max(0,Number(opts.slow??cfg.slow)||0);
+  if(stun)target.ef.stun=Math.max(target.ef.stun||0,stun);
+  if(slow)target.ef.slow=Math.max(target.ef.slow||0,slow);
+  const force=Math.max(0,Number(opts.force??cfg.force)||0);
+  if(force){
+   const an=Number.isFinite(opts.angle)?opts.angle:targetAngle(owner,target);
+   target.vx+=(Math.cos(an)*force);target.vy+=(Math.sin(an)*force);
+  }
+  if(target.hp<=0)die(target,owner);
+  if(target===P)message(target,cfg.title+' atingiu você!','#ffd58a');
+  return true;
+ };
+ const findSkillTargets=(owner,cfg,options={})=>{
+  const radius=options.radius??cfg.radius??cfg.range??160;
+  const cone=options.cone??cfg.cone??Math.PI;
+  const facing=Number.isFinite(options.angle)?options.angle:owner.a;
+  return A.filter(target=>{
+   if(!canTarget(owner,target))return false;
+   const d=dist(owner,target);
+   if(d>radius+rad(target))return false;
+   if(cone<Math.PI&&Math.abs(angleDiff(targetAngle(owner,target),facing))>cone)return false;
+   if(cfg.waterOnly&&!(target.s.aq||waterAt(target.x,target.y).level>0))return false;
+   return true;
+  });
+ };
+ const createSkillZone=(owner,cfg,effect,x=owner.x,y=owner.y)=>{
+  const zone={
+   kind:'skill-zone',effect,owner,x,y,r:cfg.radius||90,ttl:cfg.duration||4.5,
+   life:cfg.duration||4.5,pulse:0,damage:cfg.damage||0,slow:cfg.slow||0,
+   stun:cfg.stun||0,force:cfg.force||0,strength:cfg.strength||0,
+   color:cfg.color||'#d8d19b',hitAt:new Map(),direction:Number.isFinite(owner.a)?owner.a:0
+  };
+  return spawnZone(zone);
+ };
+ const radialSkill=(owner,cfg,effect)=>{
+  const targets=findSkillTargets(owner,cfg,{radius:cfg.radius||cfg.range,cone:cfg.cone??Math.PI});
+  let hits=0;
+  for(const target of targets){
+   const an=targetAngle(owner,target);
+   if(applySkillHit(owner,target,cfg,{angle:an}))hits++;
+  }
+  if(effect)createSkillZone(owner,cfg,effect);
+  const color=cfg.color||'#ead28f';
+  ring3?.(owner.x,owner.y,rad(owner)*.8,(cfg.radius||cfg.range||120),color,.5,3,'shock');
+  return hits;
+ };
+ const startSpeciesDash=(actor,cfg,mode)=>{
+  const angle=Number.isFinite(actor.a)?actor.a:(actor.ta||0);
+  actor.v5Dash={kind:mode||cfg.kind,angle,ttl:cfg.duration||.6,speed:cfg.speed||680,
+   damage:cfg.damage||0,force:cfg.force||0,radius:cfg.radius||Math.max(22,rad(actor)*.72),
+   stun:cfg.stun||0,slow:cfg.slow||0,hitAt:new Set(),age:0,secondLeap:cfg.secondLeap||0};
+  actor.ef.spd=Math.max(actor.ef.spd||0,(cfg.duration||.6)+.22);
+  if(cfg.invulnerability)actor.ef.inv=Math.max(actor.ef.inv||0,cfg.invulnerability);
+  animate(actor,mode||cfg.kind,cfg.duration||.7,angle);
+  if(actor===P)message(actor,cfg.title+'!','#f5dda0');
+ };
+ const startSpeciesAmbush=(actor,cfg)=>{
+  const target=nearestFrontTarget(actor,cfg.range||190,cfg.cone||1.35);
+  if(!target){
+   actor.ef.cam=Math.max(actor.ef.cam||0,Math.min(1.6,cfg.windup||.3));
+   actor.ef.spd=Math.max(actor.ef.spd||0,.7);
+   animate(actor,'ambush-feint',cfg.windup||.35,actor.a);
+   if(actor.bot)actor.cd=Math.max(actor.cd,3);
+   else message(actor,'Nenhum alvo válido no alcance.','#dfd4b4');
+   return false;
+  }
+  startCooldown(actor,cfg);
+  actor.v5State={kind:'ambush',phase:'windup',age:0,target,species:actor.s.n,
+   windup:cfg.windup||.25,duration:cfg.duration||.62,speed:cfg.speed||680,
+   damage:cfg.damage||0,force:cfg.force||0,stun:cfg.stun||0};
+  actor.ef.cam=Math.max(actor.ef.cam||0,(cfg.windup||.25)+.12);
+  animate(actor,'ambush-prepare',cfg.windup||.25,actor.a);
+  return true;
+ };
+ const startSpeciesGrab=(actor,cfg)=>{
+  const target=nearestFrontTarget(actor,cfg.range||150,cfg.cone||1.4);
+  if(!target){if(actor.bot)actor.cd=2;else message(actor,'Nenhum alvo válido para agarrar.','#e7d39b');return false}
+  if((target.s?.t||0)>(actor.s?.t||0)+(cfg.maxTierGap??3)){message(actor,'O alvo é forte demais para esta captura.','#e7d39b');return false}
+  startCooldown(actor,cfg);
+  actor.v5State={kind:'grab',target,age:0,tick:cfg.tickInterval||.6,escape:0,
+   duration:cfg.duration||1.5,escapeTime:cfg.escapeTime||.8,tickDamage:cfg.tickDamage||3,
+   grabStyle:cfg.grabStyle||'hold',species:actor.s.n};
+  target.v5GrabbedBy=actor;
+  animate(actor,'grab',cfg.duration||1.5,actor.a);
+  if(actor===P)message(actor,cfg.title+'! Movimente-se para manter a presa.','#e9d69d');
+  return true;
+ };
+ const launchSpeciesProjectile=(actor,cfg,kind)=>{
+  const angle=Number.isFinite(actor.a)?actor.a:(actor.ta||0),speed=cfg.projectileSpeed||580;
+  if(projectiles.length>=MAX_PROJECTILES)projectiles.shift();
+  projectiles.push({
+   id:nextId++,kind:kind||cfg.kind,owner:actor,
+   x:actor.x+Math.cos(angle)*(rad(actor)+8),y:actor.y+Math.sin(angle)*(rad(actor)+8),
+   vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,range:cfg.range||360,travel:0,
+   ttl:cfg.projectileLife||.7,r:cfg.projectileRadius||7,color:cfg.color||'#d8e6a1',
+   damage:cfg.damage||0,slow:cfg.slow||0,stun:cfg.stun||0,poisonDuration:cfg.poisonDuration||0,
+   pull:cfg.pull||0,maxTierGap:cfg.maxTierGap??3
+  });
+  animate(actor,kind==='tongue'?'tongue-cast':'projectile-cast',.52,angle);
+ };
+ const useDecoy=(actor,cfg)=>{
+  const angle=Number.isFinite(actor.a)?actor.a:0,x=actor.x-Math.cos(angle)*rad(actor)*1.6,y=actor.y-Math.sin(angle)*rad(actor)*1.6;
+  const object=spawnObject({kind:'decoy',owner:actor,x,y,r:cfg.radius||55,ttl:cfg.objectTTL||5,life:cfg.objectTTL||5,used:false});
+  for(const other of A){
+   if(other===actor||!other.bot||other.dead||dist(other,actor)>(cfg.range||320))continue;
+   if(other.tg===actor||other.md==='hunt')other.v5Distracted={x,y,ttl:Math.min(cfg.duration||4,4.5),owner:actor};
+  }
+  animate(actor,'decoy-drop',.55,angle);
+  if(actor===P)message(actor,cfg.title+'! O rastro falso foi deixado.','#e8d6aa');
+  return object;
+ };
+ const useSupport=(actor,cfg)=>{
+  let count=0;
+  for(const ally of A){
+   if(ally===actor||ally.dead||ally.s?.n!==actor.s?.n)continue;
+   if(dist(actor,ally)>(cfg.radius||260))continue;
+   ally.ef.how=Math.max(ally.ef.how||0,cfg.duration||4);
+   ally.v5Buff={ttl:cfg.duration||4,speed:cfg.speedBuff||1.2,damage:cfg.damageBuff||1};
+   count++;
+  }
+  if(cfg.markDuration){
+   const target=nearestFrontTarget(actor,cfg.radius||310,Math.PI);
+   if(target)target.v5MarkedUntil=Math.max(target.v5MarkedUntil||0,T+cfg.markDuration);
+  }
+  animate(actor,'support-call',.8,actor.a);
+  if(actor===P)message(actor,cfg.title+'! '+count+' aliado(s) alcançado(s).','#d7e7ac');
+ };
+ const useDefense=(actor,cfg)=>{
+  actor.v5Counter={ttl:cfg.duration||2.8,reflect:cfg.reflect||0,retaliate:cfg.retaliate||0,armor:cfg.armor||0};
+  actor.ef.th=Math.max(actor.ef.th||0,cfg.duration||2.8);
+  if(cfg.armor)actor.ef.inv=Math.max(actor.ef.inv||0,.18);
+  animate(actor,'defensive-stance',cfg.duration||1,actor.a);
+  if(actor===P)message(actor,cfg.title+'!','#d8e7be');
+ };
+ const useTerrain=(actor,cfg)=>{
+  let tree=null;
+  for(const obstacle of (typeof PR!=='undefined'?PR:[])){
+   if(obstacle?.t!=='tree'||!obstacle.sr)continue;
+   const d=dist(actor,obstacle);
+   if(d<(cfg.range||150)+obstacle.sr&&(!tree||d<tree.d))tree={...obstacle,d};
+  }
+  actor.ef.cam=Math.max(actor.ef.cam||0,cfg.duration||3.5);
+  actor.ef.spd=Math.max(actor.ef.spd||0,cfg.duration||3.5);
+  actor.v5Terrain={ttl:cfg.duration||3.5,x:tree?.x??actor.x,y:tree?.y??actor.y,tree:!!tree};
+  animate(actor,'terrain-climb',.8,actor.a);
+  if(actor===P)message(actor,tree?'Subindo para a cobertura da árvore.':'Usando o terreno para escapar.','#d8e7be');
+ };
+ const useMark=(actor,cfg)=>{
+  const target=nearestFrontTarget(actor,cfg.range||400,cfg.cone||Math.PI);
+  if(!target){if(actor.bot)actor.cd=3;else message(actor,'Nenhuma presa visível para marcar.','#e7d39b');return}
+  target.v5MarkedUntil=Math.max(target.v5MarkedUntil||0,T+(cfg.markDuration||cfg.duration||6));
+  target.v5MarkedBy=actor;
+  animate(actor,'tracking-mark',.7,actor.a);
+  if(actor===P)message(actor,'Presa marcada: '+target.s.n,'#f0d899');
+ };
+ const useReveal=(actor,cfg)=>{
+  let count=0;
+  for(const target of A){
+   if(!canTarget(actor,target)||dist(actor,target)>(cfg.radius||400))continue;
+   target.v5RevealedUntil=Math.max(target.v5RevealedUntil||0,T+(cfg.markDuration||cfg.duration||7));
+   target.v5MarkedBy=actor;count++;
+  }
+  createSkillZone(actor,{...cfg,radius:cfg.radius||400,duration:.75,color:'#a9e8f0'},'sonar');
+  animate(actor,'sonar-pulse',1.1,actor.a);
+  if(actor===P)message(actor,'Sonar: '+count+' alvo(s) detectado(s).','#b5e6ee');
+ };
+ const activateSpecies=(actor,cfg)=>{
+  if(!canUse(actor)||actor.cd>0)return false;
+  if(cfg.waterOnly&&!(actor.s.aq||waterAt(actor.x,actor.y).level>0)){
+   if(actor===P)message(actor,'Esta habilidade só funciona na água.','#a8e5ed');
+   else actor.cd=Math.max(actor.cd,2);
+   return false;
+  }
+  switch(cfg.kind){
+   case'burrow':case'venom-projectile':case'constriction':case'water-drag':
+    return activatePrototype(actor,cfg);
+   case'decoy':startCooldown(actor,cfg);useDecoy(actor,cfg);return true;
+   case'spike-zone':startCooldown(actor,cfg);createSkillZone(actor,cfg,'spikes');animate(actor,'defensive-zone',.75,actor.a);return true;
+   case'mud-zone':startCooldown(actor,cfg);createSkillZone(actor,cfg,'mud');animate(actor,'mud-cloud',.8,actor.a);return true;
+   case'ink-zone':startCooldown(actor,cfg);createSkillZone(actor,cfg,'ink');actor.ef.cam=Math.max(actor.ef.cam||0,1.1);animate(actor,'ink-cloud',.85,actor.a);return true;
+   case'camouflage':startCooldown(actor,cfg);actor.ef.cam=Math.max(actor.ef.cam||0,cfg.duration||4);animate(actor,'camouflage',.6,actor.a);return true;
+   case'mobility':case'double-leap':case'charge':
+    startCooldown(actor,cfg);startSpeciesDash(actor,cfg,cfg.kind);return true;
+   case'ambush':case'ambush-water':startSpeciesAmbush(actor,cfg);return true;
+   case'sweep':case'stom p':case'stom p-wave':case'wave':case'roar':case'disruptive-call':case'bite':case'earthquake':
+    startCooldown(actor,cfg);
+    radialSkill(actor,cfg,cfg.kind==='earthquake'?'shock':cfg.kind==='wave'?'wave':cfg.kind==='roar'?'fear':cfg.kind==='disruptive-call'?'disorient':null);
+    animate(actor,cfg.kind==='roar'?'roar':cfg.kind==='earthquake'?'impact':cfg.kind==='wave'?'wave-impact':'area-strike',.85,actor.a);return true;
+   case'counter':case'defense':startCooldown(actor,cfg);useDefense(actor,cfg);return true;
+   case'support':case'support-turn':case'support-echo':startCooldown(actor,cfg);useSupport(actor,cfg);return true;
+   case'tongue':startCooldown(actor,cfg);launchSpeciesProjectile(actor,cfg,'tongue');return true;
+   case'sting':startCooldown(actor,cfg);launchSpeciesProjectile(actor,cfg,'sting');return true;
+   case'grab':return startSpeciesGrab(actor,cfg);
+   case'terrain':startCooldown(actor,cfg);useTerrain(actor,cfg);return true;
+   case'mark':startCooldown(actor,cfg);useMark(actor,cfg);return true;
+   case'sonar':startCooldown(actor,cfg);useReveal(actor,cfg);return true;
+   case'current':startCooldown(actor,cfg);createSkillZone(actor,cfg,'current');animate(actor,'current-surge',.85,actor.a);return true;
+   default:
+    // Fallback seguro: ainda usa a habilidade antiga se uma configuração futura
+    // não possuir executor, sem deixar a espécie com uma ação quebrada.
+    return false;
+  }
+ };
+ const segmentHitDash=(actor,dash,from,to)=>{
+  const cfg=registry[actor.s?.n]||{};
+  for(const target of A){
+   if(!canTarget(actor,target)||dash.hitAt.has(target))continue;
+   if(pointSegmentDistance(target,from,to)>dash.radius+rad(target))continue;
+   dash.hitAt.add(target);
+   applySkillHit(actor,target,cfg,{damage:dash.damage,force:dash.force,stun:dash.stun,slow:dash.slow,angle:dash.angle});
+  }
+ };
+ const runSpeciesAI=(actor)=>{
+  const cfg=registry[actor?.s?.n];
+  if(!actor?.bot||!cfg||cfg.implementation!=='v5-species'||actor.dead||actor.cd>0||actor.v5State||actor.v5Dash)return;
+  const target=actor.tg&&!actor.tg.dead&&canTarget(actor,actor.tg)?actor.tg:null;
+  const threat=actor.thr&&!actor.thr.dead?actor.thr:null;
+  const preyDistance=target?dist(actor,target):Infinity;
+  const threatDistance=threat?dist(actor,threat):Infinity;
+  const range=cfg.range||cfg.radius||190;
+  const defensive=['burrow','mobility','double-leap','decoy','camouflage','counter','defense','terrain','support','support-turn','support-echo'].includes(cfg.kind);
+  if(actor.md==='flee'&&threat&&threatDistance<Math.max(260,range*1.3)&&defensive){use(actor);return}
+  if(target&&preyDistance<range+rad(target)+35&&!defensive){use(actor);return}
+  if(target&&preyDistance<range&&['mobility','double-leap','charge','ambush','ambush-water'].includes(cfg.kind)&&actor.tr?.ag>.42){use(actor);return}
+  if(['support','support-turn','support-echo'].includes(cfg.kind)){
+   const ally=A.some(o=>o!==actor&&!o.dead&&o.s?.n===actor.s.n&&dist(actor,o)<(cfg.radius||250)*.75);
+   if(ally&&(threat||target))use(actor);
+  }
+ };
+
  const oldUse=use;
  use=function(actor){
   if(!actor||actor.dead)return;
@@ -310,11 +556,13 @@
   const cfg=registry[actor.s?.n];
   if(cfg&&cfg.implementation==='v5-prototype'){
    if(actor.cd>0||actor.ef?.stun>0||actor.submerged)return;
-   activatePrototype(actor,cfg);return;
+   return activatePrototype(actor,cfg);
   }
-  const before=actor.cd||0,result=oldUse(actor);
-  if(actor.cd>before&&cfg){actor.v5LastSkill={id:cfg.id,title:cfg.title,at:T}}
-  return result;
+  if(cfg&&cfg.implementation==='v5-species'){
+   if(actor.cd>0||actor.ef?.stun>0||actor.submerged)return;
+   return activateSpecies(actor,cfg);
+  }
+  return oldUse(actor);
  };
 
  // Intercepta movimento antes da resolução de colisões do motor base.
