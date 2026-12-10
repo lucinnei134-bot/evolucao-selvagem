@@ -709,7 +709,7 @@
      const target=state.target,angle=targetAngle(actor,target);
      actor.v5State=null;
      actor.v5Dash={kind:'ambush',angle,ttl:state.duration,speed:state.speed,damage:state.damage,
-      force:state.force,radius:rad(actor)*.82,stun:state.stun,slow:0,hitAt:new Set(),age:0};
+      force:state.force,radius:rad(actor)*.82,stun:state.stun,slow:0,hitAt:new Set(),age:0,species:actor.s.n};
      actor.ef.spd=Math.max(actor.ef.spd||0,state.duration+.22);
      animate(actor,'ambush-pounce',state.duration,angle);
     }
