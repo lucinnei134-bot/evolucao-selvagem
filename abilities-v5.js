@@ -329,7 +329,9 @@
   if(!canTarget(owner,target))return false;
   const raw=Math.max(0,Number(opts.damage??cfg.damage)||0);
   const tierGap=Math.max(0,(target.s?.t||0)-(owner.s?.t||0));
-  const amount=raw*Math.max(.58,1-tierGap*.075);
+  const damageBuff=owner?.v5Buff?.ttl>0?Math.max(1,Number(owner.v5Buff.damage)||1):1;
+  const defense=target?.v5Counter?.ttl>0?clamp(Number(target.v5Counter.armor)||0,0,.88):0;
+  const amount=raw*Math.max(.58,1-tierGap*.075)*damageBuff*(1-defense);
   if(amount>0){
    target.hp-=amount;target.last=owner;target.lt=2.5;
   }
@@ -342,7 +344,17 @@
    const an=Number.isFinite(opts.angle)?opts.angle:targetAngle(owner,target);
    target.vx+=(Math.cos(an)*force);target.vy+=(Math.sin(an)*force);
   }
+  const counter=target?.v5Counter;
+  if(amount>0&&counter?.ttl>0&&owner!==target){
+   const reflected=amount*(counter.reflect||0)+(counter.retaliate||0);
+   if(reflected>0){owner.hp-=reflected;owner.last=target;owner.lt=2;if(owner.hp<=0)die(owner,target)}
+  }
   if(target.hp<=0)die(target,owner);
+  else{
+   if(target.v5State&&['constriction','water-drag','grab'].includes(target.v5State.kind))releaseGrab(target,'interrupted');
+   const holder=target.v5GrabbedBy;
+   if(holder&&holder!==owner&&holder.v5State)releaseGrab(holder,'interrupted');
+  }
   if(target===P)message(target,cfg.title+' atingiu você!','#ffd58a');
   return true;
  };
@@ -449,7 +461,6 @@
   for(const ally of A){
    if(ally===actor||ally.dead||ally.s?.n!==actor.s?.n)continue;
    if(dist(actor,ally)>(cfg.radius||260))continue;
-   ally.ef.how=Math.max(ally.ef.how||0,cfg.duration||4);
    ally.v5Buff={ttl:cfg.duration||4,speed:cfg.speedBuff||1.2,damage:cfg.damageBuff||1};
    count++;
   }
@@ -483,7 +494,7 @@
   const target=nearestFrontTarget(actor,cfg.range||400,cfg.cone||Math.PI);
   if(!target){if(actor.bot)actor.cd=3;else message(actor,'Nenhuma presa visível para marcar.','#e7d39b');return}
   target.v5MarkedUntil=Math.max(target.v5MarkedUntil||0,T+(cfg.markDuration||cfg.duration||6));
-  target.v5MarkedBy=actor;
+  target.v5MarkedBy=actor;actor.v5MarkedTarget=target;
   animate(actor,'tracking-mark',.7,actor.a);
   if(actor===P)message(actor,'Presa marcada: '+target.s.n,'#f0d899');
  };
@@ -548,13 +559,16 @@
  const runSpeciesAI=(actor)=>{
   const cfg=registry[actor?.s?.n];
   if(!actor?.bot||!cfg||cfg.implementation!=='v5-species'||actor.dead||actor.cd>0||actor.v5State||actor.v5Dash)return;
-  const target=actor.tg&&!actor.tg.dead&&canTarget(actor,actor.tg)?actor.tg:null;
+  let target=actor.tg&&!actor.tg.dead&&canTarget(actor,actor.tg)?actor.tg:null;
+  const marked=actor.v5MarkedTarget&&actor.v5MarkedUntil>T&&canTarget(actor,actor.v5MarkedTarget)?actor.v5MarkedTarget:null;
+  if(marked){target=marked;actor.tg=marked;actor.md='hunt'}
   const threat=actor.thr&&!actor.thr.dead?actor.thr:null;
   const preyDistance=target?dist(actor,target):Infinity;
   const threatDistance=threat?dist(actor,threat):Infinity;
   const range=cfg.range||cfg.radius||190;
   const defensive=['burrow','mobility','double-leap','decoy','camouflage','counter','defense','terrain','support','support-turn','support-echo'].includes(cfg.kind);
   if(actor.md==='flee'&&threat&&threatDistance<Math.max(260,range*1.3)&&defensive){use(actor);return}
+  if(cfg.kind==='mark'&&marked)return;
   if(target&&preyDistance<range+rad(target)+35&&!defensive){use(actor);return}
   if(target&&preyDistance<range&&['mobility','double-leap','charge','ambush','ambush-water'].includes(cfg.kind)&&actor.tr?.ag>.42){use(actor);return}
   if(['support','support-turn','support-echo'].includes(cfg.kind)){
@@ -686,7 +700,7 @@
   }
  };
  const releaseGrab=(owner,reason)=>{
-  const state=owner?.v5State;if(!state||!['constriction','water-drag'].includes(state.kind))return;
+  const state=owner?.v5State;if(!state||!['constriction','water-drag','grab'].includes(state.kind))return;
   const target=state.target;
   if(target&&target.v5GrabbedBy===owner)target.v5GrabbedBy=null;
   owner.v5State=null;owner.v5Anim=null;owner.b4Anim=null;
@@ -804,7 +818,7 @@
       }else{
        applySkillHit(z.owner,actor,{title:z.effect==='spikes'?'Espinhos':z.effect==='mud'?'Lama':z.effect==='ink'?'Tinta':'Impacto',
         damage:z.damage,slow:z.slow,stun:z.stun,force:z.force});
-       if(z.effect==='fear')actor.v5ScaredUntil=Math.max(actor.v5ScaredUntil||0,T+1.7);
+       if(z.effect==='fear'){actor.v5ScaredUntil=Math.max(actor.v5ScaredUntil||0,T+1.7);actor.thr=z.owner;actor.md='flee';}
        if(z.effect==='disorient')actor.v5Distracted={x:z.x+(R()-.5)*z.r,y:z.y+(R()-.5)*z.r,ttl:1.2,owner:z.owner};
        if(z.effect==='ink')actor.v5DisorientedUntil=Math.max(actor.v5DisorientedUntil||0,T+1.3);
       }
