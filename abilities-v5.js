@@ -81,6 +81,64 @@
  Object.assign(registry['Sucuri'],{implementation:'v5-prototype',kind:'constriction',cooldown:15,range:205,cone:1.25,duration:2.65,escapeTime:1.05,tickDamage:4.2,tickInterval:.62});
  Object.assign(registry['Crocodilo'],{implementation:'v5-prototype',kind:'water-drag',cooldown:16,range:215,cone:1.35,duration:2.75,escapeTime:1.1,tickDamage:4.8,tickInterval:.68,waterSearch:245});
 
+ // 48 habilidades individuais adicionais. Os parâmetros são próprios por espécie;
+ // as famílias de execução compartilham apenas a infraestrutura de colisão/estado.
+ const speciesConfigs={
+  'Rato':{kind:'decoy',cooldown:11,radius:62,duration:3.8,objectTTL:5,range:310},
+  'Porco-espinho':{kind:'spike-zone',cooldown:13,radius:92,duration:5,objectTTL:5,damage:7.5,slow:.28},
+  'Cervo':{kind:'mobility',cooldown:10,duration:.62,speed:660,invulnerability:.28,damage:0,force:0},
+  'Alce':{kind:'sweep',cooldown:12,range:178,cone:1.3,radius:104,damage:15,force:350,stun:.35},
+  'Anta':{kind:'mud-zone',cooldown:12,radius:102,duration:5.2,slow:.5,damage:1.5},
+  'Bisão-europeu':{kind:'charge',cooldown:12,duration:.78,speed:710,damage:18,force:470,radius:32,stun:.38},
+  'Gaur':{kind:'stomp',cooldown:14,radius:148,damage:13,force:390,stun:.48},
+  'Raposa':{kind:'decoy',cooldown:11,radius:58,duration:4,objectTTL:5.4,range:340},
+  'Onça':{kind:'ambush',cooldown:13,range:205,cone:1.3,windup:.28,duration:.65,speed:690,damage:19,force:220,stun:.7},
+  'Lemingue':{kind:'burrow',cooldown:16,prepare:.48,duration:3.8,objectTTL:13,radius:27},
+  'Lebre-da-neve':{kind:'mobility',cooldown:9,duration:.7,speed:700,invulnerability:.34,zigzag:.58},
+  'Raposa-do-ártico':{kind:'camouflage',cooldown:15,duration:4.6,fade:.35},
+  'Lobo-ártico':{kind:'support',cooldown:15,radius:315,duration:5.5,speedBuff:1.28,markDuration:3.5},
+  'Urso-polar':{kind:'stomp',cooldown:14,radius:142,damage:16,force:420,stun:.55,slow:.35},
+  'Glutão':{kind:'counter',cooldown:12,duration:2.8,reflect:.68,armor:.34,retaliate:11},
+  'Boi-almiscarado':{kind:'defense',cooldown:14,duration:3.3,armor:.62,force:420,radius:94},
+  'Tigre-siberiano':{kind:'ambush',cooldown:14,range:210,cone:1.35,windup:.32,duration:.68,speed:700,damage:20,force:250,stun:.72},
+  'Lobo':{kind:'support',cooldown:13,radius:290,duration:5,speedBuff:1.32,damageBuff:1.12,markDuration:4},
+  'Urso-pardo':{kind:'sweep',cooldown:14,range:148,cone:1.8,radius:118,damage:20,force:440,stun:.62},
+  'Sapo':{kind:'tongue',cooldown:10,range:350,projectileSpeed:590,projectileLife:.68,projectileRadius:7,damage:8,pull:360,stun:.32,maxTierGap:2},
+  'Tartaruga-mordedora':{kind:'defense',cooldown:12,duration:3.8,armor:.78,reflect:.26,force:260,radius:74},
+  'Jacaré':{kind:'ambush-water',cooldown:13,range:190,cone:1.35,windup:.3,duration:.58,speed:600,damage:17,force:260,stun:.55},
+  'Gavial':{kind:'charge',cooldown:10,duration:.54,speed:780,damage:16,force:350,radius:25,stun:.32},
+  'Crocodilo-do-nilo':{kind:'grab',cooldown:15,range:195,cone:1.25,duration:2.35,escapeTime:1.12,tickDamage:5.2,tickInterval:.62,grabStyle:'death-roll',maxTierGap:3},
+  'Urso-negro-asiático':{kind:'terrain',cooldown:14,duration:4.2,range:150,speedBuff:1.18},
+  'Tigre-de-bengala':{kind:'ambush',cooldown:13,range:198,cone:1.4,windup:.25,duration:.62,speed:720,damage:18,force:230,stun:.62},
+  'Rato-canguru':{kind:'double-leap',cooldown:10,duration:.9,speed:720,invulnerability:.3,secondLeap:.42},
+  'Escorpião':{kind:'sting',cooldown:12,range:365,projectileSpeed:625,projectileLife:.7,projectileRadius:7,damage:9,poisonDuration:3.2,slow:.5,stun:.35},
+  'Fenec':{kind:'burrow',cooldown:15,prepare:.4,duration:3.4,objectTTL:12,radius:25},
+  'Hiena':{kind:'disruptive-call',cooldown:12,radius:138,duration:3.2,stun:.25,slow:.38,force:210},
+  'Leão':{kind:'roar',cooldown:14,radius:270,duration:3.6,stun:.25,slow:.22,force:250},
+  'Caracal':{kind:'mobility',cooldown:9,duration:.58,speed:760,invulnerability:.25,damage:6,force:160},
+  'Lobo-da-arábia':{kind:'mark',cooldown:11,range:430,cone:1.6,duration:7,radius:390,markDuration:7},
+  'Guepardo':{kind:'charge',cooldown:14,duration:.78,speed:910,damage:17,force:300,radius:27,stun:.32},
+  'Puma':{kind:'ambush',cooldown:12,range:190,cone:1.45,windup:.22,duration:.62,speed:735,damage:17,force:240,stun:.6},
+  'Camundongo':{kind:'burrow',cooldown:12,prepare:.32,duration:2.8,objectTTL:10,radius:22},
+  'Peixinho':{kind:'support-turn',cooldown:9,radius:250,duration:3.4,speedBuff:1.42},
+  'Caranguejo':{kind:'grab',cooldown:11,range:100,cone:1.65,duration:1.35,escapeTime:.62,tickDamage:3.8,tickInterval:.5,grabStyle:'pincer',maxTierGap:2},
+  'Polvo':{kind:'ink-zone',cooldown:14,radius:142,duration:5.2,slow:.32,damage:0},
+  'Tubarão':{kind:'charge',cooldown:11,duration:.62,speed:790,damage:19,force:330,radius:35,stun:.38,waterOnly:true},
+  'Orca':{kind:'wave',cooldown:15,radius:190,damage:13,force:470,stun:.48,waterOnly:true},
+  'Barracuda':{kind:'charge',cooldown:9,duration:.48,speed:980,damage:15,force:390,radius:23,stun:.25,waterOnly:true},
+  'Tubarão-branco':{kind:'bite',cooldown:13,range:142,cone:1.35,damage:27,force:300,stun:.58,waterOnly:true},
+  'Cachalote':{kind:'sonar',cooldown:16,radius:430,duration:8,markDuration:8,waterOnly:true},
+  'Golfinho':{kind:'support-echo',cooldown:13,radius:310,duration:5.2,speedBuff:1.25,markDuration:5.5,waterOnly:true},
+  'Tartaruga-marinha':{kind:'current',cooldown:14,radius:170,duration:5.6,strength:185,waterOnly:true},
+  'Elefante africano':{kind:'earthquake',cooldown:16,radius:205,damage:22,force:540,stun:.62,slow:.2},
+  'Mamute ancestral africano':{kind:'earthquake',cooldown:18,radius:245,damage:29,force:660,stun:.8,slow:.32}
+ };
+ for(const [name,cfg] of Object.entries(speciesConfigs)){
+  if(!registry[name])continue;
+  Object.assign(registry[name],cfg,{implementation:'v5-species',status:'active'});
+ }
+
+
  const objectList=[],projectiles=[],zones=[];
  const MAX_OBJECTS=34,MAX_PROJECTILES=28,MAX_ZONES=26;
  let nextId=1, lastUiAt=0;
@@ -134,12 +192,13 @@
   actor.cd=Math.max(Number(actor.cd)||0,cfg.cooldown||12);
   actor.atk=Math.max(actor.atk||0,.18);
  };
- const animationFx={Coelho:'burrow',Cobra:'snakeStrike',Sucuri:'constrict',Crocodilo:'drag'};
  const animate=(actor,kind,duration,angle)=>{
-  const length=duration||.7,facing=Number.isFinite(angle)?angle:actor.a;
+  const facing=Number.isFinite(angle)?angle:actor.a;
+  const skill=window.EvolucaoSelvagemBeta4?.getSkill?.(actor.s?.n);
+  const length=duration||skill?.dur||.7;
   actor.v5Anim={kind,age:0,duration:length,angle:facing};
-  const fx=animationFx[actor.s?.n];
-  if(fx){actor.b4Anim={age:0,dur:length,dir:facing,fx,seed:((actor.sp||0)*17+(T||0)*13)%97};actor.b4LastSkill=registry[actor.s.n]?.title||kind;}
+  if(skill?.fx)actor.b4Anim={age:0,dur:length,dir:facing,fx:skill.fx,seed:((actor.sp||0)*17+(T||0)*13)%97};
+  actor.b4LastSkill=registry[actor.s?.n]?.title||skill?.title||kind;
  };
  const clearActorState=(actor,reason)=>{
   if(!actor)return;
@@ -500,7 +559,7 @@
  const updateUi=()=>{
   if(!P||P.dead||st!=='play'){stateChip.style.display='none';return}
   const cfg=registry[P.s?.n],label=document.getElementById('h-skill');
-  if(label&&cfg&&cfg.implementation==='v5-prototype')label.textContent=cfg.title;
+  if(label&&cfg&&cfg.implementation!=='legacy-adapter')label.textContent=cfg.title;
   let text='';
   if(P.v5State?.kind==='burrow')text='TOCA ATIVA · USE A HABILIDADE PARA SAIR';
   else if(P.v5GrabbedBy?.v5State?.kind==='constriction')text='PRESO PELA SUCURI · MOVA-SE PARA ESCAPAR';
@@ -511,28 +570,30 @@
  else setInterval(updateUi,250);
 
  const runSelfTests=()=>{
-  const names=S.map(s=>s.n),registered=names.filter(n=>!!registry[n]),ids=rows.map(r=>r[1]),custom=prototypeNames.filter(n=>registry[n]?.implementation==='v5-prototype');
+  const names=S.map(s=>s.n),registered=names.filter(n=>!!registry[n]),ids=rows.map(r=>r[1]),custom=names.filter(n=>registry[n]?.implementation==='v5-prototype'||registry[n]?.implementation==='v5-species');
   const checks={
    expectedSpecies:S.length===52,
    completeCatalog:registered.length===S.length,
    uniqueSpeciesNames:new Set(names).size===S.length,
    uniqueAbilityIds:new Set(ids).size===rows.length,
-   fourFunctionalPrototypes:custom.length===4,
+   allSpeciesHaveV5Mechanics:custom.length===S.length,
+   allSpeciesHaveAnimation:names.every(n=>!!window.EvolucaoSelvagemBeta4?.getSkill?.(n)),
+   fourAdvancedPrototypes:prototypeNames.length===4,
    projectilePrototype:registry.Cobra.kind==='venom-projectile',
    burrowPrototype:registry.Coelho.kind==='burrow',
    grabPrototype:registry.Sucuri.kind==='constriction',
    waterPrototype:registry.Crocodilo.kind==='water-drag',
    boundedTemporaryObjects:objectList.length<=MAX_OBJECTS&&projectiles.length<=MAX_PROJECTILES&&zones.length<=MAX_ZONES
   };
-  return{version:'5.0-core-preview',checks,passed:Object.values(checks).every(Boolean),registeredSpecies:registered.length,prototypes:custom,legacyAdapters:S.length-custom.length};
+  return{version:'5.0-full-fauna',checks,passed:Object.values(checks).every(Boolean),registeredSpecies:registered.length,activeSpecies:custom.length,advancedPrototypes:prototypeNames,legacyAdapters:S.length-custom.length};
  };
  const api={
-  version:'5.0-core-preview',
+  version:'5.0-full-fauna',
   registry,
   prototypeNames:prototypeNames.slice(),
   runSelfTests,
-  getDiagnostics:()=>({version:'5.0-core-preview',species:S.length,objects:objectList.length,projectiles:projectiles.length,zones:zones.length,prototypes:prototypeNames.length}),
-  getCatalog:()=>rows.map(r=>({species:r[0],id:r[1],type:r[2],title:r[3],implementation:registry[r[0]].implementation})),
+  getDiagnostics:()=>({version:'5.0-full-fauna',species:S.length,activeSpecies:S.filter(a=>registry[a.n]?.implementation!=='legacy-adapter').length,objects:objectList.length,projectiles:projectiles.length,zones:zones.length,prototypes:prototypeNames.length}),
+  getCatalog:()=>rows.map(r=>({species:r[0],id:r[1],type:r[2],title:r[3],implementation:registry[r[0]].implementation,kind:registry[r[0]].kind})),
   clear:()=>{objectList.length=0;projectiles.length=0;zones.length=0}
  };
  window.EvolucaoSelvagemAbilities5=api;
