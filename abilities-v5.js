@@ -172,6 +172,21 @@
   }
   return Math.abs((attacker.s.t||0)-(target.s.t||0))<=4;
  };
+ const zoneCanTarget=(owner,target)=>{
+  if(!owner?.dead)return canTarget(owner,target);
+  if(!owner?.s)return false;
+  const livingView=Object.create(owner);livingView.dead=false;
+  return canTarget(livingView,target);
+ };
+ const canContinueGrab=(owner,target,kind)=>{
+  if(!owner||owner.dead||!target||target.dead||target.v5GrabbedBy!==owner)return false;
+  if(kind==='water-drag'&&target.submerged){
+   const surfacedView=Object.create(target);
+   Object.defineProperty(surfacedView,'submerged',{value:false});
+   return canTarget(owner,surfacedView);
+  }
+  return canTarget(owner,target);
+ };
  const nearestFrontTarget=(actor,range,cone)=>{
   if(actor.bot&&actor.tg&&canTarget(actor,actor.tg)&&dist(actor,actor.tg)<=range+rad(actor)+rad(actor.tg))return actor.tg;
   let best=null,bestScore=Infinity;
@@ -716,7 +731,7 @@
     }
    }else if(state.kind==='constriction'||state.kind==='water-drag'||state.kind==='grab'){
     const target=state.target;
-    if(!target||target.dead||target.v5GrabbedBy!==actor){releaseGrab(actor,'invalid');continue}
+    if(!canContinueGrab(actor,target,state.kind)){releaseGrab(actor,'invalid');continue}
     state.age+=dt;state.tick-=dt;
     actor.vx=0;actor.vy=0;actor.m=0;
     if(target===P&&target.m>.35){
@@ -769,7 +784,7 @@
    if(z.kind==='venom'&&z.pulse<=0){
     z.pulse=.52;
     for(const actor of A){
-     if(!canTarget(z.owner,actor,true)||dist(z,actor)>z.r+rad(actor))continue;
+     if(!zoneCanTarget(z.owner,actor)||dist(z,actor)>z.r+rad(actor))continue;
      const last=z.hitAt.get(actor)??-999;
      if(T-last<1.2)continue;
      z.hitAt.set(actor,T);applyVenom(z.owner,actor,1.45);
@@ -919,15 +934,21 @@
  const oldHit=hit;
  hit=function(attacker,target,multiplier){
   const ownerState=target?.v5State,grabbedOwner=target?.v5GrabbedBy,counter=target?.v5Counter;
-  const beforeAttacker=attacker?.hp,beforeTarget=target?.hp;
+  const beforeAttackerHp=attacker?.hp,beforeTargetHp=target?.hp,beforeAtk=attacker?.atk||0,beforeTargetLt=target?.lt||0;
   const armor=counter?.ttl>0?clamp(counter.armor||0,0,.88):0;
   const result=oldHit(attacker,target,(Number(multiplier)||1)*(1-armor));
-  if(target&&!target.dead&&ownerState&&['constriction','water-drag','grab'].includes(ownerState.kind)&&attacker!==ownerState.target)releaseGrab(target,'interrupted');
-  if(target&&!target.dead&&grabbedOwner&&attacker&&attacker!==grabbedOwner&&attacker!==target){
+  const landed=!!attacker&&!!target&&(
+   (Number.isFinite(beforeTargetHp)&&target.hp<beforeTargetHp)||
+   (Number.isFinite(beforeAttackerHp)&&attacker.hp<beforeAttackerHp)||
+   (attacker.atk||0)>beforeAtk||
+   (target.lt||0)>beforeTargetLt
+  );
+  if(landed&&target&&!target.dead&&ownerState&&['constriction','water-drag','grab'].includes(ownerState.kind)&&attacker!==ownerState.target)releaseGrab(target,'interrupted');
+  if(landed&&target&&!target.dead&&grabbedOwner&&attacker&&attacker!==grabbedOwner&&attacker!==target){
    if(grabbedOwner.v5State)releaseGrab(grabbedOwner,'interrupted');
   }
   if(target&&counter&&counter.ttl>0&&attacker&&attacker!==target&&!attacker.dead){
-   const dealt=Math.max(0,(typeof beforeTarget==='number'?beforeTarget:target.hp)-target.hp);
+   const dealt=Math.max(0,(typeof beforeTargetHp==='number'?beforeTargetHp:target.hp)-target.hp);
    const reflected=dealt*(counter.reflect||0)+(counter.retaliate||0);
    if(reflected>0){attacker.hp-=reflected;attacker.last=target;attacker.lt=2;if(attacker.hp<=0)die(attacker,target)}
   }
@@ -939,7 +960,7 @@
    clearActorState(actor,'death');
    for(const o of A)if(o?.v5GrabbedBy===actor)o.v5GrabbedBy=null;
    for(let i=projectiles.length-1;i>=0;i--)if(projectiles[i].owner===actor)projectiles.splice(i,1);
-   for(let i=zones.length-1;i>=0;i--)if(zones[i].owner===actor)zones.splice(i,1);
+   for(let i=zones.length-1;i>=0;i--)if(zones[i].owner===actor&&zones[i].kind!=='venom')zones.splice(i,1);
    for(let i=objectList.length-1;i>=0;i--)if(objectList[i].owner===actor)objectList.splice(i,1);
   }
   return oldDie(actor,killer);
