@@ -919,15 +919,15 @@
  const oldHit=hit;
  hit=function(attacker,target,multiplier){
   const ownerState=target?.v5State,grabbedOwner=target?.v5GrabbedBy,counter=target?.v5Counter;
-  const before=attacker?.hp;
+  const beforeAttacker=attacker?.hp,beforeTarget=target?.hp;
   const armor=counter?.ttl>0?clamp(counter.armor||0,0,.88):0;
   const result=oldHit(attacker,target,(Number(multiplier)||1)*(1-armor));
   if(target&&!target.dead&&ownerState&&['constriction','water-drag','grab'].includes(ownerState.kind)&&attacker!==ownerState.target)releaseGrab(target,'interrupted');
   if(target&&!target.dead&&grabbedOwner&&attacker&&attacker!==grabbedOwner&&attacker!==target){
    if(grabbedOwner.v5State)releaseGrab(grabbedOwner,'interrupted');
   }
-  if(target&&!target.dead&&counter&&counter.ttl>0&&attacker&&attacker!==target&&!attacker.dead){
-   const dealt=Math.max(0,(typeof before==='number'?before:attacker.hp)-attacker.hp);
+  if(target&&counter&&counter.ttl>0&&attacker&&attacker!==target&&!attacker.dead){
+   const dealt=Math.max(0,(typeof beforeTarget==='number'?beforeTarget:target.hp)-target.hp);
    const reflected=dealt*(counter.reflect||0)+(counter.retaliate||0);
    if(reflected>0){attacker.hp-=reflected;attacker.last=target;attacker.lt=2;if(attacker.hp<=0)die(attacker,target)}
   }
