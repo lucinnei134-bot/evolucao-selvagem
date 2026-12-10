@@ -385,7 +385,7 @@
    return false;
   }
   startCooldown(actor,cfg);
-  actor.v5State={kind:'ambush',phase:'windup',age:0,target,species:actor.s.n,
+  actor.v5State={kind:'ambush',phase:'windup',age:0,target,species:actor.s.n,stopOnHit:true,
    windup:cfg.windup||.25,duration:cfg.duration||.62,speed:cfg.speed||680,
    damage:cfg.damage||0,force:cfg.force||0,stun:cfg.stun||0};
   actor.ef.cam=Math.max(actor.ef.cam||0,(cfg.windup||.25)+.12);
@@ -447,7 +447,6 @@
  };
  const useDefense=(actor,cfg)=>{
   actor.v5Counter={ttl:cfg.duration||2.8,reflect:cfg.reflect||0,retaliate:cfg.retaliate||0,armor:cfg.armor||0};
-  actor.ef.th=Math.max(actor.ef.th||0,cfg.duration||2.8);
   if(cfg.armor)actor.ef.inv=Math.max(actor.ef.inv||0,.18);
   animate(actor,'defensive-stance',cfg.duration||1,actor.a);
   if(actor===P)message(actor,cfg.title+'!','#d8e7be');
@@ -527,7 +526,8 @@
    if(!canTarget(actor,target)||dash.hitAt.has(target))continue;
    if(pointSegmentDistance(target,from,to)>dash.radius+rad(target))continue;
    dash.hitAt.add(target);
-   applySkillHit(actor,target,cfg,{damage:dash.damage,force:dash.force,stun:dash.stun,slow:dash.slow,angle:dash.angle});
+   const applied=applySkillHit(actor,target,cfg,{damage:dash.damage,force:dash.force,stun:dash.stun,slow:dash.slow,angle:dash.angle});
+   if(applied&&dash.stopOnHit)dash.hitFinished=true;
   }
  };
  const runSpeciesAI=(actor)=>{
@@ -609,11 +609,12 @@
    const dash=actor.v5Dash,to={x:actor.x,y:actor.y};
    dash.age=(dash.age||0)+dt;dash.ttl-=dt;
    segmentHitDash(actor,dash,from,to);
-   if(dash.secondLeap>0&&!dash.secondUsed&&dash.age>=dash.secondLeap){
+   if(dash.hitFinished)actor.v5Dash=null;
+   if(actor.v5Dash&&dash.secondLeap>0&&!dash.secondUsed&&dash.age>=dash.secondLeap){
     dash.secondUsed=true;actor.vx+=(Math.cos(dash.angle)*dash.speed*.34);actor.vy+=(Math.sin(dash.angle)*dash.speed*.34);
     actor.ef.inv=Math.max(actor.ef.inv||0,.12);
    }
-   if(dash.ttl<=0)actor.v5Dash=null;
+   if(actor.v5Dash&&dash.ttl<=0)actor.v5Dash=null;
   }
   if(actor.v5Counter){actor.v5Counter.ttl-=dt;if(actor.v5Counter.ttl<=0)actor.v5Counter=null}
   if(actor.v5Buff){actor.v5Buff.ttl-=dt;if(actor.v5Buff.ttl<=0)actor.v5Buff=null}
@@ -709,7 +710,7 @@
      const target=state.target,angle=targetAngle(actor,target);
      actor.v5State=null;
      actor.v5Dash={kind:'ambush',angle,ttl:state.duration,speed:state.speed,damage:state.damage,
-      force:state.force,radius:rad(actor)*.82,stun:state.stun,slow:0,hitAt:new Set(),age:0,species:actor.s.n};
+      force:state.force,radius:rad(actor)*.82,stun:state.stun,slow:0,hitAt:new Set(),age:0,species:actor.s.n,stopOnHit:state.stopOnHit};
      actor.ef.spd=Math.max(actor.ef.spd||0,state.duration+.22);
      animate(actor,'ambush-pounce',state.duration,angle);
     }
