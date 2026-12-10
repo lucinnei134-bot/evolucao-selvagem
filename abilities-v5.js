@@ -277,14 +277,17 @@
  };
  const oldUpd=upd;
  upd=function(actor,dt){
+  const ownerBefore=actor?.v5GrabbedBy,freezeGrabbedBot=!!(actor?.bot&&ownerBefore?.v5State);
+  const holdX=actor?.x,holdY=actor?.y;
   const result=oldUpd(actor,dt);
   const state=actor?.v5State;
   if(state?.kind==='burrow'){
    actor.x=state.x;actor.y=state.y;actor.vx=0;actor.vy=0;actor.m=0;
    actor.hid=state.phase==='buried'?1:(state.priorHidden?1:0);
   }
-  const owner=actor?.v5GrabbedBy;
-  if(owner?.v5State&&actor.bot){actor.vx=0;actor.vy=0;actor.m=0}
+  if(freezeGrabbedBot&&ownerBefore.v5State&&actor&&!actor.dead){
+   actor.x=holdX;actor.y=holdY;actor.vx=0;actor.vy=0;actor.m=0;
+  }
   return result;
  };
  const updateProjectiles=dt=>{
