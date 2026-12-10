@@ -134,8 +134,12 @@
   actor.cd=Math.max(Number(actor.cd)||0,cfg.cooldown||12);
   actor.atk=Math.max(actor.atk||0,.18);
  };
+ const animationFx={Coelho:'burrow',Cobra:'snakeStrike',Sucuri:'constrict',Crocodilo:'drag'};
  const animate=(actor,kind,duration,angle)=>{
-  actor.v5Anim={kind,age:0,duration:duration||.7,angle:Number.isFinite(angle)?angle:actor.a};
+  const length=duration||.7,facing=Number.isFinite(angle)?angle:actor.a;
+  actor.v5Anim={kind,age:0,duration:length,angle:facing};
+  const fx=animationFx[actor.s?.n];
+  if(fx){actor.b4Anim={age:0,dur:length,dir:facing,fx,seed:((actor.sp||0)*17+(T||0)*13)%97};actor.b4LastSkill=registry[actor.s.n]?.title||kind;}
  };
  const clearActorState=(actor,reason)=>{
   if(!actor)return;
@@ -146,7 +150,7 @@
    actor.hid=state.priorHidden?1:0;
   }
   actor.v5State=null;
-  actor.v5Anim=null;
+  actor.v5Anim=null;actor.b4Anim=null;
   if(reason==='interrupted'&&actor===P)message(actor,'A habilidade foi interrompida.','#ffd27e');
  };
  const endBurrow=(actor,manual)=>{
@@ -279,7 +283,7 @@
   const state=owner?.v5State;if(!state||!['constriction','water-drag'].includes(state.kind))return;
   const target=state.target;
   if(target&&target.v5GrabbedBy===owner)target.v5GrabbedBy=null;
-  owner.v5State=null;owner.v5Anim=null;
+  owner.v5State=null;owner.v5Anim=null;owner.b4Anim=null;
   if(reason==='escape'&&target)message(target,'Você conseguiu escapar!','#b7e89b');
   else if(reason==='interrupted'&&owner===P)message(owner,'O agarrão foi interrompido!','#ffd27e');
  };
@@ -464,7 +468,7 @@
  const updateUi=()=>{
   if(!P||P.dead||st!=='play'){stateChip.style.display='none';return}
   const cfg=registry[P.s?.n],label=document.getElementById('h-skill');
-  if(label&&cfg)label.textContent=cfg.title;
+  if(label&&cfg&&cfg.implementation==='v5-prototype')label.textContent=cfg.title;
   let text='';
   if(P.v5State?.kind==='burrow')text='TOCA ATIVA · USE A HABILIDADE PARA SAIR';
   else if(P.v5GrabbedBy?.v5State?.kind==='constriction')text='PRESO PELA SUCURI · MOVA-SE PARA ESCAPAR';
@@ -500,6 +504,8 @@
   clear:()=>{objectList.length=0;projectiles.length=0;zones.length=0}
  };
  window.EvolucaoSelvagemAbilities5=api;
+ const beta4=window.EvolucaoSelvagemBeta4,oldGetSkill=beta4?.getSkill;
+ if(beta4&&typeof oldGetSkill==='function')beta4.getSkill=name=>{const skill=oldGetSkill(name);if(skill&&registry[name]?.implementation==='v5-prototype')skill.title=registry[name].title;return skill};
 
  // Identidade da prévia 5.0 — a versão oficial 4.x permanece intacta na main.
  document.title='Evolução Selvagem — Beta 5.0 · Habilidades Vivas';
