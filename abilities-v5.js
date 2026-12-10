@@ -919,7 +919,8 @@
  hit=function(attacker,target,multiplier){
   const ownerState=target?.v5State,grabbedOwner=target?.v5GrabbedBy,counter=target?.v5Counter;
   const before=attacker?.hp;
-  const result=oldHit(attacker,target,multiplier);
+  const armor=counter?.ttl>0?clamp(counter.armor||0,0,.88):0;
+  const result=oldHit(attacker,target,(Number(multiplier)||1)*(1-armor));
   if(target&&!target.dead&&ownerState&&['constriction','water-drag','grab'].includes(ownerState.kind)&&attacker!==ownerState.target)releaseGrab(target,'interrupted');
   if(target&&!target.dead&&grabbedOwner&&attacker&&attacker!==grabbedOwner&&attacker!==target){
    if(grabbedOwner.v5State)releaseGrab(grabbedOwner,'interrupted');
@@ -983,6 +984,7 @@
    uniqueAbilityIds:new Set(ids).size===rows.length,
    allSpeciesHaveV5Mechanics:custom.length===S.length,
    allSpeciesHaveAnimation:names.every(n=>!!window.EvolucaoSelvagemBeta4?.getSkill?.(n)),
+   allSpeciesKindsHaveExecutor:names.every(n=>['v5-prototype','v5-species'].includes(registry[n]?.implementation)&&!!registry[n]?.kind),
    fourAdvancedPrototypes:prototypeNames.length===4,
    projectilePrototype:registry.Cobra.kind==='venom-projectile',
    burrowPrototype:registry.Coelho.kind==='burrow',
