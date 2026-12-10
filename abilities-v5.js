@@ -258,6 +258,35 @@
   return result;
  };
 
+ // Intercepta movimento antes da resolução de colisões do motor base.
+ const oldCtrl=ctrl;
+ ctrl=function(actor){
+  if(actor?.v5State&&['burrow','constriction','water-drag'].includes(actor.v5State.kind)){
+   actor.m=0;actor.vx=0;actor.vy=0;return;
+  }
+  if(actor?.v5GrabbedBy?.v5State&&actor.bot){actor.m=0;actor.vx=0;actor.vy=0;return}
+  return oldCtrl(actor);
+ };
+ const oldAI=ai;
+ ai=function(actor,dt){
+  if(actor?.v5State&&['burrow','constriction','water-drag'].includes(actor.v5State.kind)){
+   actor.m=0;actor.vx=0;actor.vy=0;return;
+  }
+  if(actor?.v5GrabbedBy?.v5State){actor.m=0;actor.vx=0;actor.vy=0;return}
+  return oldAI(actor,dt);
+ };
+ const oldUpd=upd;
+ upd=function(actor,dt){
+  const result=oldUpd(actor,dt);
+  const state=actor?.v5State;
+  if(state?.kind==='burrow'){
+   actor.x=state.x;actor.y=state.y;actor.vx=0;actor.vy=0;actor.m=0;
+   actor.hid=state.phase==='buried'?1:(state.priorHidden?1:0);
+  }
+  const owner=actor?.v5GrabbedBy;
+  if(owner?.v5State&&actor.bot){actor.vx=0;actor.vy=0;actor.m=0}
+  return result;
+ };
  const updateProjectiles=dt=>{
   for(let i=projectiles.length-1;i>=0;i--){
    const p=projectiles[i],owner=p.owner;
