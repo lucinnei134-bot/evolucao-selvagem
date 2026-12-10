@@ -215,7 +215,7 @@
   if(!target){if(actor===P)message(actor,'Aproxime-se de uma presa e aponte para ela.','#e7d39b');return false}
   const ownWater=findWaterPoint(actor,cfg.waterSearch,true);
   const targetWater=findWaterPoint(target,cfg.waterSearch,true);
-  if(!ownWater||!targetWater){if(actor===P)message(actor,'O arrasto precisa acontecer perto da água.','#a8e5ed');return false}
+  if(!ownWater||!targetWater){if(actor.bot)actor.cd=4;message(actor,'O arrasto precisa acontecer perto da água.','#a8e5ed');return false}
   startCooldown(actor,cfg);
   actor.v5State={kind:'water-drag',target,age:0,tick:cfg.tickInterval,escape:0,destination:targetWater,startedAt:T,species:actor.s.n};
   target.v5GrabbedBy=actor;
