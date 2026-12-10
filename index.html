@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Evolução Selvagem: explore cinco biomas, descubra 52 espécies, sobreviva e evolua.">
 <meta name="theme-color" content="#1d2a1b">
-<meta name="version" content="4.14-expedicao-selvagem">
+<meta name="version" content="4.15-estabilidade">
 <style>:root{color-scheme:dark}html,body{margin:0;height:100%;overflow:hidden;background:#1d2a1b;color:#fff;font-family:Georgia,serif;touch-action:none}canvas{display:block}
 #m{position:fixed;inset:0;background:#14210fe6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);text-align:center;overflow:auto}
 #m h1{margin:0;font-size:34px;letter-spacing:.5px}#m p{margin:0;max-width:540px;font-size:15px;line-height:1.45;opacity:.9}
@@ -2617,9 +2617,10 @@ if(beta1Guide)beta1Guide.innerHTML='MOVER: <b>mouse</b> · HABILIDADE: <b>espaç
    if(event){event.preventDefault();event.stopPropagation();}
    // PointerUp atende ao toque imediatamente; click permanece como fallback para navegadores antigos.
    if(deathLayer.dataset.phase!=='death')return;
-   deathLayer.dataset.phase='building';btn.dataset.loading='1';btn.disabled=true;
-   try{showRespawnChoices();}
-   catch(error){console.error('[Evolução Selvagem] Não foi possível abrir a seleção de retorno:',error);btn.dataset.loading='0';btn.disabled=false;deathLayer.dataset.phase='error';showDeathBuildError();}
+   deathLayer.dataset.phase='building';btn.dataset.loading='1';btn.disabled=true;btn.textContent='CARREGANDO...';
+   const buildChoices=()=>{if(deathLayer.dataset.phase!=='building')return;try{showRespawnChoices();}
+    catch(error){console.error('[Evolução Selvagem] Não foi possível abrir a seleção de retorno:',error);btn.dataset.loading='0';btn.disabled=false;deathLayer.dataset.phase='error';showDeathBuildError();}};
+   if(typeof requestAnimationFrame==='function')requestAnimationFrame(buildChoices);else setTimeout(buildChoices,0);
   };
   btn.addEventListener('pointerup',activateContinue,{passive:false});
   btn.addEventListener('click',activateContinue);
@@ -2634,9 +2635,10 @@ if(beta1Guide)beta1Guide.innerHTML='MOVER: <b>mouse</b> · HABILIDADE: <b>espaç
   const retryBuild=event=>{
    if(event){event.preventDefault();event.stopPropagation();}
    if(deathLayer.dataset.phase!=='error')return;
-   deathLayer.dataset.phase='building';retry.disabled=true;
-   try{showRespawnChoices();}
-   catch(error){console.error('[Evolução Selvagem] Falha ao reconstruir a seleção:',error);note.textContent='Ainda não foi possível carregar. Toque novamente para tentar.';retry.disabled=false;deathLayer.dataset.phase='error';}
+   deathLayer.dataset.phase='building';retry.disabled=true;retry.textContent='CARREGANDO...';
+   const rebuild=()=>{if(deathLayer.dataset.phase!=='building')return;try{showRespawnChoices();}
+    catch(error){console.error('[Evolução Selvagem] Falha ao reconstruir a seleção:',error);note.textContent='Ainda não foi possível carregar. Toque novamente para tentar.';retry.disabled=false;retry.textContent='TENTAR NOVAMENTE';deathLayer.dataset.phase='error';}};
+   if(typeof requestAnimationFrame==='function')requestAnimationFrame(rebuild);else setTimeout(rebuild,0);
   };
   retry.addEventListener('pointerup',retryBuild,{passive:false});retry.addEventListener('click',retryBuild);
   content.textContent='';content.append(title,note,retry);
@@ -2661,9 +2663,10 @@ if(beta1Guide)beta1Guide.innerHTML='MOVER: <b>mouse</b> · HABILIDADE: <b>espaç
    const activateChoice=event=>{
     if(event){event.preventDefault();event.stopPropagation();}
     if(deathLayer.dataset.phase!=='choose'||btn.disabled)return;
-    btn.disabled=true;
-    try{respawnAs(sp);if(deathState)btn.disabled=false;}
-    catch(error){console.error('[Evolução Selvagem] Falha ao retornar com a espécie escolhida:',error);btn.disabled=false;}
+    btn.disabled=true;btn.dataset.loading='1';
+    const performRespawn=()=>{try{respawnAs(sp);if(deathState){btn.disabled=false;btn.dataset.loading='0';}}
+     catch(error){console.error('[Evolução Selvagem] Falha ao retornar com a espécie escolhida:',error);btn.disabled=false;btn.dataset.loading='0';const note=content.querySelector('.es-respawn-intro');if(note)note.textContent='Não foi possível retornar agora. Escolha novamente para tentar.';}};
+    if(typeof requestAnimationFrame==='function')requestAnimationFrame(performRespawn);else setTimeout(performRespawn,0);
    };
    btn.addEventListener('pointerup',activateChoice,{passive:false});btn.addEventListener('click',activateChoice);
    grid.appendChild(btn);
@@ -2697,6 +2700,10 @@ if(beta1Guide)beta1Guide.innerHTML='MOVER: <b>mouse</b> · HABILIDADE: <b>espaç
   newPlayer.vx=0;newPlayer.vy=0;newPlayer.m=0;newPlayer.hid=0;newPlayer.ht=0;newPlayer.submerged=false;
   newPlayer.b3Breath=window.EvolucaoSelvagemBeta3?.breathMax?.(newPlayer)||10;newPlayer.b3DiveLock=0;newPlayer.b3MarineWater=100;newPlayer.b3DryWarn=false;newPlayer.b3DryDamage=false;
   P=newPlayer;A.unshift(P);cx=P.x;cy=P.y;st='play';deathState=null;deathLayer.style.display='none';deathLayer.setAttribute('aria-hidden','true');deathLayer.dataset.phase='hidden';document.documentElement.classList.remove('es-death-open');EV.style.display='none';pend=0;document.documentElement.classList.remove('es-evo-open');
+  // Recuperação completa após retorno: remove a pausa criada se o navegador ficou em segundo plano durante a tela de morte.
+  down=0;const pauseLayer=document.getElementById('beta1-pause-screen');if(pauseLayer)pauseLayer.style.display='none';
+  const pauseButton=document.getElementById('beta1-pause');if(pauseButton)pauseButton.textContent='Ⅱ';
+  const resultLayer=document.getElementById('b2-results');if(resultLayer)resultLayer.style.display='none';
   window.EvolucaoSelvagemBeta4Platform?.resetControls?.();
   const menu=document.getElementById('m');if(menu)menu.style.display='none';
   const touch=document.getElementById('beta1-touch');if(touch&&document.documentElement.dataset.esInput==='touch')touch.style.display='block';
@@ -5834,11 +5841,44 @@ html.es-evo-open #ev .es-evo-card{
  if(typeof window.EvolucaoSelvagemBeta413==='object')window.EvolucaoSelvagemBeta413.beta414=true;
 
  // Final metadata and menu identity.
- document.title='Evolução Selvagem — Beta 4.14 · Expedição Selvagem';
- const heading=document.querySelector('#m h1');if(heading)heading.textContent='🐘 Evolução Selvagem · BETA 4.14';
- document.querySelectorAll('.beta1-mark').forEach(mark=>{mark.innerHTML='<i></i> BETA 4.14 · EXPEDIÇÃO SELVAGEM'});
+ document.title='Evolução Selvagem — Beta 4.15 · Estabilidade';
+ const heading=document.querySelector('#m h1');if(heading)heading.textContent='🐘 Evolução Selvagem · BETA 4.15';
+ document.querySelectorAll('.beta1-mark').forEach(mark=>{mark.innerHTML='<i></i> BETA 4.15 · ESTABILIDADE'});
  const guide=document.querySelector('.h-guide');if(guide&&!guide.dataset.es414){guide.dataset.es414='1';guide.innerHTML+=' · CADERNO: menu · DIAGNÓSTICO: F3'};
  updateChallengeCompletions();
+})();
+</script>
+
+
+<script id="es-beta415-stability">
+/* Beta 4.15 — diagnóstico de estabilidade e recuperação segura das transições de partida. */
+(()=>{
+ 'use strict';
+ const visible=el=>!!el&&getComputedStyle(el).display!=='none'&&getComputedStyle(el).visibility!=='hidden';
+ const death=document.getElementById('es-death-flow');
+ const pause=document.getElementById('beta1-pause-screen');
+ const touch=document.getElementById('beta1-touch');
+ const api={
+  version:'4.15-stability',
+  getDiagnostics(){
+   const base=window.EvolucaoSelvagemBeta414?.getDiagnostics?.()||{};
+   return {...base,version:'4.15-stability',deathPhase:window.EvolucaoSelvagemDeath?.getPhase?.()||'unavailable',
+    deathVisible:visible(death),pauseVisible:visible(pause),touchVisible:visible(touch),
+    pageHidden:document.hidden,playerAlive:!!(typeof P!=='undefined'&&P&&!P.dead),
+    currentState:typeof st==='undefined'?'unknown':st};
+  },
+  runSelfTests(){
+   const d=this.getDiagnostics();
+   return {version:'4.15-stability',checks:{
+    deathFlowApi:!!window.EvolucaoSelvagemDeath&&typeof window.EvolucaoSelvagemDeath.respawnAs==='function',
+    diagnosticsAvailable:!!window.EvolucaoSelvagemBeta414?.getDiagnostics,
+    controlsRecoveryAvailable:typeof window.EvolucaoSelvagemBeta4Platform?.resetControls==='function',
+    pauseLayerAvailable:!!pause,deathLayerAvailable:!!death,
+    stateConsistent:!(d.playerAlive&&d.currentState==='paused'&&!d.pauseVisible)
+   }};
+  }
+ };
+ window.EvolucaoSelvagemBeta415=api;
 })();
 </script>
 
