@@ -156,7 +156,7 @@
   animate(actor,'burrow-exit',.42,actor.a);
   if(manual)message(actor,'Você saiu da toca.','#d8e9b9');
  };
- const canUse=(actor)=>!!actor&&!actor.dead&&actor.s&&actor.ef&&actor.ef.stun<=0&&!actor.submerged;
+ const canUse=(actor)=>!!actor&&!actor.dead&&actor.s&&actor.ef&&(actor.ef.stun||0)<=0&&!actor.submerged;
  const targetAngle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
  const waterAt=(x,y)=>window.beta3WaterAt?window.beta3WaterAt(x,y):{level:0,type:'terra'};
  const findWaterPoint=(origin,maxRadius,preferDeep)=>{
