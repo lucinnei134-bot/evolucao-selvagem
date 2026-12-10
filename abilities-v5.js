@@ -105,7 +105,7 @@
   'Urso-pardo':{kind:'sweep',cooldown:14,range:148,cone:1.8,radius:118,damage:20,force:440,stun:.62},
   'Sapo':{kind:'tongue',cooldown:10,range:350,projectileSpeed:590,projectileLife:.68,projectileRadius:7,damage:8,pull:360,stun:.32,maxTierGap:2},
   'Tartaruga-mordedora':{kind:'defense',cooldown:12,duration:3.8,armor:.78,reflect:.26,force:260,radius:74},
-  'Jacaré':{kind:'ambush-water',cooldown:13,range:190,cone:1.35,windup:.3,duration:.58,speed:600,damage:17,force:260,stun:.55},
+  'Jacaré':{kind:'ambush-water',cooldown:13,range:190,cone:1.35,windup:.3,duration:.58,speed:600,damage:17,force:260,stun:.55,waterOnly:true},
   'Gavial':{kind:'charge',cooldown:10,duration:.54,speed:780,damage:16,force:350,radius:25,stun:.32},
   'Crocodilo-do-nilo':{kind:'grab',cooldown:15,range:195,cone:1.25,duration:2.35,escapeTime:1.12,tickDamage:5.2,tickInterval:.62,grabStyle:'death-roll',maxTierGap:3},
   'Urso-negro-asiático':{kind:'terrain',cooldown:14,duration:4.2,range:150,speedBuff:1.18},
@@ -365,10 +365,10 @@
   return hits;
  };
  const startSpeciesDash=(actor,cfg,mode)=>{
-  const angle=Number.isFinite(actor.a)?actor.a:(actor.ta||0);
+  const angle=Number.isFinite(actor.ta)?actor.ta:(actor.a||0);
   actor.v5Dash={kind:mode||cfg.kind,angle,ttl:cfg.duration||.6,speed:cfg.speed||680,
    damage:cfg.damage||0,force:cfg.force||0,radius:cfg.radius||Math.max(22,rad(actor)*.72),
-   stun:cfg.stun||0,slow:cfg.slow||0,hitAt:new Set(),age:0,secondLeap:cfg.secondLeap||0};
+   stun:cfg.stun||0,slow:cfg.slow||0,hitAt:new Set(),age:0,secondLeap:cfg.secondLeap||0,species:actor.s.n};
   actor.ef.spd=Math.max(actor.ef.spd||0,(cfg.duration||.6)+.22);
   if(cfg.invulnerability)actor.ef.inv=Math.max(actor.ef.inv||0,cfg.invulnerability);
   animate(actor,mode||cfg.kind,cfg.duration||.7,angle);
@@ -604,6 +604,7 @@
   if(freezeGrabbedBot&&ownerBefore.v5State&&actor&&!actor.dead){
    actor.x=holdX;actor.y=holdY;actor.vx=0;actor.vy=0;actor.m=0;
   }
+  if(actor.v5Dash&&actor.v5Dash.species!==actor.s?.n)actor.v5Dash=null;
   if(actor.v5Dash){
    const dash=actor.v5Dash,to={x:actor.x,y:actor.y};
    dash.age=(dash.age||0)+dt;dash.ttl-=dt;
@@ -958,8 +959,16 @@
   if(label&&cfg&&cfg.implementation!=='legacy-adapter')label.textContent=cfg.title;
   let text='';
   if(P.v5State?.kind==='burrow')text='TOCA ATIVA · USE A HABILIDADE PARA SAIR';
+  else if(P.v5State?.kind==='ambush')text='PREPARANDO EMBOSCADA';
+  else if(P.v5State?.kind==='grab')text='PRESA AGARRADA · MANTENHA A APROXIMAÇÃO';
+  else if(P.v5State?.kind==='constriction')text='CONSTRIÇÃO ATIVA · PRENDA A PRESA';
+  else if(P.v5State?.kind==='water-drag')text='ARRASTANDO A PRESA PARA A ÁGUA';
   else if(P.v5GrabbedBy?.v5State?.kind==='constriction')text='PRESO PELA SUCURI · MOVA-SE PARA ESCAPAR';
   else if(P.v5GrabbedBy?.v5State?.kind==='water-drag')text='SENDO ARRASTADO · MOVA-SE PARA RESISTIR';
+  else if(P.v5GrabbedBy?.v5State?.kind==='grab')text='PRESO · MOVA-SE PARA TENTAR ESCAPAR';
+  else if(P.v5Dash)text='HABILIDADE EM EXECUÇÃO';
+  else if(P.v5Counter)text='POSTURA DEFENSIVA ATIVA';
+  else if(P.v5Terrain)text='USANDO COBERTURA DO TERRENO';
   stateChip.textContent=text;stateChip.style.display=text?'block':'none';
  };
  if(typeof window.__esAddUiTask==='function')window.__esAddUiTask(updateUi,180);
@@ -994,7 +1003,7 @@
  };
  window.EvolucaoSelvagemAbilities5=api;
  const beta4=window.EvolucaoSelvagemBeta4,oldGetSkill=beta4?.getSkill;
- if(beta4&&typeof oldGetSkill==='function')beta4.getSkill=name=>{const skill=oldGetSkill(name);if(skill&&registry[name]?.implementation==='v5-prototype')skill.title=registry[name].title;return skill};
+ if(beta4&&typeof oldGetSkill==='function')beta4.getSkill=name=>{const skill=oldGetSkill(name);if(skill&&registry[name]&&registry[name].implementation!=='legacy-adapter')skill.title=registry[name].title;return skill};
 
  // Identidade da prévia 5.0 — a versão oficial 4.x permanece intacta na main.
  document.title='Evolução Selvagem — Beta 5.0 · Habilidades Vivas';
