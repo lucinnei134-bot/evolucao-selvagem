@@ -567,32 +567,66 @@
  // Intercepta movimento antes da resolução de colisões do motor base.
  const oldCtrl=ctrl;
  ctrl=function(actor){
-  if(actor?.v5State&&['burrow','constriction','water-drag'].includes(actor.v5State.kind)){
+  if(actor?.v5Dash){actor.ta=actor.v5Dash.angle;actor.m=1;return}
+  if(actor?.v5State&&['burrow','constriction','water-drag','grab','ambush'].includes(actor.v5State.kind)){
    actor.m=0;actor.vx=0;actor.vy=0;return;
   }
-  if(actor?.v5GrabbedBy?.v5State&&actor.bot){actor.m=0;actor.vx=0;actor.vy=0;return}
   return oldCtrl(actor);
  };
  const oldAI=ai;
  ai=function(actor,dt){
-  if(actor?.v5State&&['burrow','constriction','water-drag'].includes(actor.v5State.kind)){
+  if(actor?.v5Dash){actor.ta=actor.v5Dash.angle;actor.m=1;return}
+  if(actor?.v5State&&['burrow','constriction','water-drag','grab','ambush'].includes(actor.v5State.kind)){
    actor.m=0;actor.vx=0;actor.vy=0;return;
   }
   if(actor?.v5GrabbedBy?.v5State){actor.m=0;actor.vx=0;actor.vy=0;return}
-  return oldAI(actor,dt);
+  if(actor?.v5Distracted?.ttl>0){
+   const d=actor.v5Distracted;actor.ta=Math.atan2(d.y-actor.y,d.x-actor.x);actor.m=.72;actor.md='investigate-decoy';return;
+  }
+  const result=oldAI(actor,dt);
+  if(actor?.v5ScaredUntil>T&&actor.thr&&!actor.thr.dead){
+   const threat=actor.thr;actor.ta=Math.atan2(actor.y-threat.y,actor.x-threat.x);actor.m=1;actor.md='flee';
+  }
+  runSpeciesAI(actor);
+  return result;
  };
  const oldUpd=upd;
  upd=function(actor,dt){
   const ownerBefore=actor?.v5GrabbedBy,freezeGrabbedBot=!!(actor?.bot&&ownerBefore?.v5State);
-  const holdX=actor?.x,holdY=actor?.y;
+  const holdX=actor?.x,holdY=actor?.y,from={x:actor?.x||0,y:actor?.y||0};
   const result=oldUpd(actor,dt);
-  const state=actor?.v5State;
+  if(!actor||actor.dead)return result;
+  const state=actor.v5State;
   if(state?.kind==='burrow'){
    actor.x=state.x;actor.y=state.y;actor.vx=0;actor.vy=0;actor.m=0;
    actor.hid=state.phase==='buried'?1:(state.priorHidden?1:0);
   }
   if(freezeGrabbedBot&&ownerBefore.v5State&&actor&&!actor.dead){
    actor.x=holdX;actor.y=holdY;actor.vx=0;actor.vy=0;actor.m=0;
+  }
+  if(actor.v5Dash){
+   const dash=actor.v5Dash,to={x:actor.x,y:actor.y};
+   dash.age=(dash.age||0)+dt;dash.ttl-=dt;
+   segmentHitDash(actor,dash,from,to);
+   if(dash.secondLeap>0&&!dash.secondUsed&&dash.age>=dash.secondLeap){
+    dash.secondUsed=true;actor.vx+=(Math.cos(dash.angle)*dash.speed*.34);actor.vy+=(Math.sin(dash.angle)*dash.speed*.34);
+    actor.ef.inv=Math.max(actor.ef.inv||0,.12);
+   }
+   if(dash.ttl<=0)actor.v5Dash=null;
+  }
+  if(actor.v5Counter){actor.v5Counter.ttl-=dt;if(actor.v5Counter.ttl<=0)actor.v5Counter=null}
+  if(actor.v5Buff){actor.v5Buff.ttl-=dt;if(actor.v5Buff.ttl<=0)actor.v5Buff=null}
+  if(actor.v5Terrain){actor.v5Terrain.ttl-=dt;if(actor.v5Terrain.ttl<=0)actor.v5Terrain=null}
+  if(actor.v5Distracted){actor.v5Distracted.ttl-=dt;if(actor.v5Distracted.ttl<=0)actor.v5Distracted=null}
+  if(actor.v5MarkedUntil&&actor.v5MarkedUntil<T){actor.v5MarkedUntil=0;actor.v5MarkedBy=null}
+  if(actor.v5RevealedUntil&&actor.v5RevealedUntil<T)actor.v5RevealedUntil=0;
+  if(actor.v5DisorientedUntil&&actor.v5DisorientedUntil<T)actor.v5DisorientedUntil=0;
+  if(actor.s?.aq||waterAt(actor.x,actor.y).level>0){
+   for(const z of zones){
+    if(z.kind!=='skill-zone'||z.effect!=='current'||dist(actor,z)>z.r)continue;
+    actor.x+=Math.cos(z.direction||0)*(z.strength||0)*dt*.62;
+    actor.y+=Math.sin(z.direction||0)*(z.strength||0)*dt*.62;
+   }
   }
   return result;
  };
