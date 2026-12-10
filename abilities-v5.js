@@ -315,7 +315,7 @@
     actor.vx=0;actor.vy=0;actor.m=0;
     if(target===P&&target.m>.35){
      const escapeDirection=Math.atan2(target.y-actor.y,target.x-actor.x);
-     if(Math.abs(angleDiff(target.ta||target.a,escapeDirection))<.72)state.escape+=dt*clamp(target.m,.35,1);
+     if(Math.abs(angleDiff(Number.isFinite(target.ta)?target.ta:target.a,escapeDirection))<.72)state.escape+=dt*clamp(target.m,.35,1);
      else state.escape=Math.max(0,state.escape-dt*.25);
     }else if(target.bot&&target.s.t>actor.s.t+1){
      state.escape+=dt*.16;
